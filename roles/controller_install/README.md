@@ -19,7 +19,7 @@ The following inventory group must be defined:
 | `controller_install_gui` | `true` | Install the `linstor-gui` web UI alongside `linstor-controller`; set `false` to skip |
 | `controller_install_firewall_rules` | `true` | Manage firewall rules for LINSTOR controller ports; set `false` to skip |
 | `controller_install_firewalld_zone` | `""` | firewalld zone to open the LINSTOR controller ports in; empty uses the default zone, set it when a zone is bound to a source; ignored by UFW |
-| `controller_install_firewall_ports` | `3370/tcp` | Ports to open in firewalld or UFW for the LINSTOR controller |
+| `controller_install_firewall_ports` | `3370-3371/tcp` | Ports to open in firewalld or UFW for the LINSTOR controller |
 | `controller_install_force_reconfigure` | `false` | Force the configure phase to re-run even when the package install is unchanged, re-asserts firewall and controller service state; **briefly restarts the active controller on a running cluster** (drift correction) |
 | `controller_install_db_type` | `h2` | `h2`, `mariadb`, `mysql`, or `postgresql`, in any case; `h2` keeps the built-in database and leaves `linstor.toml` alone, the others connect to an existing database by writing `[db]` in `linstor.toml` before the package install |
 | `controller_install_db_host` | `""` | Database host name or IP address, required for every type but `h2` |

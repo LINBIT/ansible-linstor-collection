@@ -5,7 +5,7 @@ argument_specs:
     short_description: Install and configure the LINSTOR controller
     description:
       - Install and configure the LINSTOR controller.
-      - Opens firewall port C(3370/tcp) for the LINSTOR controller API.
+      - Opens firewall ports C(3370-3371/tcp) for the LINSTOR controller API over HTTP and HTTPS.
     options:
       controller_port:
         type: int
@@ -58,7 +58,7 @@ argument_specs:
         type: list
         elements: dict
         default:
-          - port: "3370"
+          - port: "3370-3371"
             proto: tcp
         description:
           - Ports to open in firewalld or UFW for the LINSTOR controller.

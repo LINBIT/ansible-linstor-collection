@@ -58,12 +58,12 @@ Ubuntu and Proxmox VE always have ZFS available with no flag required:
 | Ubuntu | `zfsutils-linux` installed unconditionally as a prerequisite (userspace only, no DKMS) |
 | Proxmox VE | Ships with ZFS in the distribution; no additional packages |
 
-For all other distributions, set `satellite_install_zfs: true` to include the [`linbit.common.zfs_install`](https://gitlab.at.linbit.com/ansible-collections/linbit.common/-/tree/main/roles/zfs_install) role.
+For all other distributions, set `satellite_install_zfs: true` to include the [`linbit.common.zfs_install`](https://github.com/LINBIT/ansible-common-collection/blob/main/roles/zfs_install/README.md) role.
 See that role's documentation for the per-distribution installation methods (Debian DKMS, Red Hat kmod and UEK DKMS, SUSE filesystems repository).
 
 ## VDO support
 
-Set `satellite_install_vdo: true` to include the [`linbit.common.vdo_install`](https://gitlab.at.linbit.com/ansible-collections/linbit.common/-/tree/main/roles/vdo_install) role.
+Set `satellite_install_vdo: true` to include the [`linbit.common.vdo_install`](https://github.com/LINBIT/ansible-common-collection/blob/main/roles/vdo_install/README.md) role.
 It installs the VDO userspace tools and loads the VDO kernel module, which the [`storage_pool`](../storage_pool/README.md#vdo-thin-pools) role needs for `lvmthin` pools with `vdo: true`.
 See the `linbit.common.vdo_install` role documentation for the supported distributions and kernels.
 
