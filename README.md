@@ -257,13 +257,17 @@ The following inventory groups are used to control role targeting:
 
 ## Licensing
 
-This collection is primarily licensed and distributed as a whole under the MIT License. See [LICENSE](LICENSE) for the full text.
+This collection is primarily licensed and distributed as a whole under the MIT License.
+See [LICENSE](LICENSE) for the full text.
 
-Non-module plugin files in the following directories are licensed under the [GNU General Public License v3.0 or later](https://www.gnu.org/licenses/gpl-3.0.txt), as required by the Ansible community package inclusion rules:
+The files in the following directories use the GNU General Public License v3.0 or later, as the Ansible community package inclusion rules require.
+See [LICENSES/GPL-3.0-or-later.txt](LICENSES/GPL-3.0-or-later.txt) for the full text.
 
 - [`plugins/action/`](plugins/action/)
+- [`plugins/doc_fragments/`](plugins/doc_fragments/)
 - [`plugins/filter/`](plugins/filter/)
 - [`plugins/lookup/`](plugins/lookup/)
+- [`plugins/plugin_utils/`](plugins/plugin_utils/)
 
 ## Authors
 
