@@ -244,6 +244,10 @@ With the controller connection configured (see above), invoke LINSTOR modules fr
 
 ## Required inventory groups
 
+> [!IMPORTANT]
+> The roles use inventory groups to find their hosts.
+> For `cluster_init` and the roles it runs to work, the inventory must contain groups named exactly `linstor_controllers` and `linstor_satellites`.
+
 The following inventory groups are used to control role targeting:
 
 | Group | Description |
@@ -254,6 +258,8 @@ The following inventory groups are used to control role targeting:
 | `linstor_diskless_satellites` | Optional child of `linstor_satellites` for organizing Tiebreaker or client-only nodes |
 | `linstor_gateway_satellites` | Optional subset of satellite nodes for LINSTOR Gateway resource placement |
 | `linstor_cluster` | All `linstor_controllers` and `linstor_satellites` |
+
+[Ansible Inventory Groups for LINSTOR](https://linbit.com/blog/ansible-inventory-groups-for-linstor/) shows how to structure them.
 
 ## Licensing
 
