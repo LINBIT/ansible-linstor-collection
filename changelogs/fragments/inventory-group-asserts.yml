@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    cluster_init, ssl_init, auth_init, ha_database and ha_gateway check at the start that the
+    linstor_controllers and linstor_satellites inventory groups they read have hosts, and fail with
+    a message that names the missing group instead of an undefined variable error.

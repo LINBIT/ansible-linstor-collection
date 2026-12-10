@@ -1,5 +1,17 @@
 # SPDX-License-Identifier: MIT
 ---
+- name: Assert the linstor_controllers and linstor_satellites groups have hosts
+  tags: always
+  ansible.builtin.assert:
+    that:
+      - groups.get('linstor_controllers', []) | length > 0
+      - groups.get('linstor_satellites', []) | length > 0
+    fail_msg: >-
+      cluster_init needs at least one host in each of the linstor_controllers and
+      linstor_satellites inventory groups. A host can be in both groups.
+    quiet: true
+  run_once: true  # noqa: run-once[task]
+
 # mTLS and token authentication are alternative ways to authenticate REST API clients
 - name: Assert mTLS and token authentication are not both enabled
   tags: always
