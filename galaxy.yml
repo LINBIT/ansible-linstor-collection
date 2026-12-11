@@ -27,8 +27,8 @@ dependencies:
   ansible.windows: '*'
   community.general: '>=11.0.0'
   linbit.common: '>=0.9.11'
-  linbit.drbd: '*'
-  linbit.drbd_reactor: '>=0.9.9'
+  linbit.drbd: '>=0.9.10'
+  linbit.drbd_reactor: '>=0.9.10'
 repository: https://github.com/LINBIT/ansible-linstor-collection
 documentation: https://github.com/LINBIT/ansible-linstor-collection
 homepage: https://linbit.com
