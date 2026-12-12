@@ -5,7 +5,7 @@ The `linbit.linstor` Ansible collection for installing and configuring [LINSTORÂ
 ## Requirements
 
 - ansible-core 2.16 or newer
-- [`python-linstor`](https://pypi.org/project/python-linstor/) 1.29.1 or newer
+- [`python-linstor`](https://pypi.org/project/python-linstor/) 1.29.1 or newer, on the host that runs the LINSTOR modules: the control node by default, or the controller set in `linstor_api_delegate`
 
 ## Installation
 
@@ -38,7 +38,7 @@ To upgrade to the latest commits on the default branch:
 ansible-galaxy collection install -r requirements.yml --upgrade
 ```
 
-For new deployments, start with the [`cluster_init`](roles/cluster_init/README.md) role.
+For new deployments, start with the [Quick start](playbooks/examples/README.md), which deploys one of the example clusters with the [`cluster_init`](roles/cluster_init/README.md) role.
 
 See [using Ansible collections](https://docs.ansible.com/ansible/latest/collections_guide/) for more details.
 

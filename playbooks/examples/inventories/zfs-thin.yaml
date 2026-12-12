@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes, each with two disks in a mirrored ZFS pool that LINSTOR uses for thin volumes
+# LINSTOR creates a ZFS volume for each resource on each node's pool, and DRBD mirrors those volumes across nodes like network RAID 1
+# Each node's pool is one leg of that mirror: with a local mirror the cluster works like RAID 1+1, with zpool_vdev_type: raidz like RAID 5+1
+# The local mirror tolerates one failed drive per node without rebuilding the pool, at the cost of half the usable capacity
+# Without it (zpool_vdev_type: stripe), DRBD detaches the affected volumes from a failed drive
+# and serves their I/O over the network from another replica until the pool is rebuilt
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_zfs_mirror:
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD2C2
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD2F7
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_zfs_mirror:
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD31A
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD34E
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_zfs_mirror:
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD3B0
+        - /dev/disk/by-id/nvme-CT2000P5PSSD8_22363B4AD3C5
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # Installs OpenZFS where the distribution lacks it. Ubuntu and Proxmox VE already have it
+    satellite_install_zfs: true
+
+    linstor_storage_pools:
+      - name: sp-zfs-thin
+        type: zfsthin
+        zpool: drbdpool
+        zpool_vdev_type: mirror
+        zpool_properties:
+          ashift: "12"
+        physical_devices: "{{ physical_devices_zfs_mirror | default([]) }}"
+
+    # Two replicas: DRBD mirrors each volume between the ZFS pools of two nodes
+    linstor_resource_groups:
+      - name: rg-zfs-thin
+        storage_pool: sp-zfs-thin
+        place_count: 2

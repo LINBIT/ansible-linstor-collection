@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MIT
+---
+# The smallest LINSTOR deployment, a "2.5-node" cluster on Proxmox VE: two nodes with storage are required, and a third gives quorum
+# proxmox-0 and proxmox-1 are combined nodes with three NVMe drives each, striped in an LVM thin pool
+# proxmox-2 is the Proxmox QDevice and a diskless LINSTOR tiebreaker, so both Proxmox HA and DRBD quorum have three votes
+# The playbook deploys LINSTOR only: create the Proxmox VE cluster and the QDevice yourself
+# Enable the pve-enterprise repository with a subscription key, or pve-no-subscription, on each host before you run the playbook
+# DRBD builds with DKMS and needs proxmox-default-headers from that repository
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+# LINSTOR controller nodes
+linstor_controllers:
+  hosts:
+    proxmox-0:
+      ansible_host: 192.0.2.130  # Ansible communication
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_nvme_striped:
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CA6H
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CA7J
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CA8K
+      replication_ip: 198.51.100.130  # DRBD replication
+    proxmox-1:
+      ansible_host: 192.0.2.131
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_nvme_striped:
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CB2H
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CB3J
+        - /dev/disk/by-id/nvme-PC711_NVMe_SK_hynix_1TB__KNACN48021260CB4K
+      replication_ip: 198.51.100.131
+
+# Proxmox QDevice host (non-LINSTOR group)
+pve_qdevice:
+  hosts:
+    proxmox-2:
+      ansible_host: 192.0.2.132
+      linstor_ip: "{{ ansible_host }}"
+      replication_ip: 198.51.100.132
+
+# LINSTOR satellite nodes
+# Includes linstor_controllers as children (combined node types)
+# Includes pve_qdevice as children (diskless quorum node)
+linstor_satellites:
+  children:
+    linstor_controllers:
+    pve_qdevice:
+
+# All LINSTOR cluster members
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # The nodes list deploys the pool only on the two storage nodes and skips the diskless QDevice
+    linstor_storage_pools:
+      - name: sp-nvme-striped
+        type: lvmthin
+        vg: drbdpool
+        physical_devices: "{{ physical_devices_nvme_striped | default([]) }}"
+        nodes:
+          - proxmox-0
+          - proxmox-1
+
+    # One replica on each storage node, and LINSTOR adds a diskless tiebreaker on proxmox-2 for quorum
+    linstor_resource_groups:
+      - name: rg-2-replica
+        storage_pool: sp-nvme-striped
+        place_count: 2

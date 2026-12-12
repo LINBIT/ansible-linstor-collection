@@ -31,7 +31,7 @@ The following inventory groups are used:
 
 | Variable | Default | Description |
 |---|---|---|
-| `cluster_init_repo_access` | `customer` | Repo access type: `customer` (LINBIT portal), `public` (Proxmox and open-source), or `none` (self-managed repos) |
+| `cluster_init_repo_access` | `customer` | Repo access type: `customer` (LINBIT Customer Portal), `public` (the LINBIT PPA on Ubuntu and the LINBIT public repository on Proxmox VE, see [`linbit.common.public_repo`](https://github.com/LINBIT/ansible-common-collection/blob/main/roles/public_repo/README.md)), or `none` (self-managed repos). Every other distribution, including plain Debian, needs `customer` or `none` |
 | `cluster_init_linstor_gateway` | `false` | Also install LINSTOR Gateway on the cluster |
 | `cluster_init_deploy_storage` | `true` | Create storage pools from `linstor_storage_pools` inventory variable. Auto-skips when no pool targets a host |
 | `cluster_init_deploy_resource_groups` | `true` | Create resource groups from the `linstor_resource_groups` inventory variable |
@@ -97,7 +97,7 @@ Full deployment with LINSTOR Gateway, storage pools, and HA database:
         cluster_init_repo_access: customer  # cluster_init default
 ```
 
-Full deployment with SSL/TLS encryption:
+Full deployment with SSL/TLS encryption and client certificate authentication (mTLS) instead of token authentication:
 
 ```yaml
 - name: Deploy LINSTOR
@@ -112,10 +112,14 @@ Full deployment with SSL/TLS encryption:
         cluster_init_deploy_storage: true
         cluster_init_ha_database: true      # cluster_init default
         cluster_init_ssl: true
+        linstor_ssl: true                   # keeps SSL in the client configs on reruns
+        cluster_init_ssl_mtls: true
+        cluster_init_token_auth: false
         cluster_init_repo_access: customer  # cluster_init default
 ```
 
 This encrypts the REST API (HTTPS on port 3371) and all controller-to-satellite connections (SSL on port 3367).
+REST API clients authenticate with client certificates that `ssl_init` signs, which the role adds to the LINSTOR client configuration on every node, and on the control node unless `linstor_api_delegate` names a cluster node.
 See the `ssl_init` role README for additional variables such as certificate parameters and passwords.
 
 To use the LINBIT public repo instead of the customer portal (for example, on Proxmox):

@@ -2,12 +2,22 @@
 
 Configure SSL/TLS for LINSTOR REST API and satellite connections.
 
+> [!IMPORTANT]
+> Most clusters do not need this role.
+> Use token authentication instead, which the [`auth_init`](../auth_init/README.md) role sets up and `cluster_init` turns on by default.
+> LINSTOR 1.34.0 and later enable it with a single command, which requires a token for every REST API request and turns on HTTPS with a self-signed certificate.
+> This role stays supported for what token authentication does not cover: certificates from a private CA that strict TLS clients verify, and SSL between the controller and the satellites.
+> When you use this role, authenticate REST API clients with its built-in mTLS (`ssl_init_https_mtls`) instead of token authentication.
+> Through `cluster_init`, set `cluster_init_ssl_mtls: true` and `cluster_init_token_auth: false`.
+> With [externally-provided certificates](#using-externally-provided-certificates), which mTLS does not support, keep token authentication.
+
 This role automates the full certificate lifecycle and LINSTOR configuration for two independently toggleable features:
 REST API HTTPS (controller serves HTTPS on port 3371) and satellite SSL (controller-to-satellite mutual TLS on port 3367).
 An optional third feature, REST API mTLS, adds client certificate authentication on top of HTTPS.
 REST API mTLS is off by default (`ssl_init_https_mtls: false`).
 
-On clusters running LINSTOR 1.34.0 or later, token authentication supersedes mTLS for controlling REST API access: mTLS is no longer needed to authenticate clients (see the `auth_init` role).
+On clusters running LINSTOR 1.34.0 or later, token authentication from the `auth_init` role is the default way to control REST API access.
+REST API mTLS is the alternative for clusters that use this role.
 
 The role generates a private CA, signs per-node certificates with Subject Alternative Names (SANs), converts them to Java keystores for LINSTOR's Java components, and installs the CA certificate into the operating system trust store.
 This CA-based approach ensures that all clients (Java, Python, Go, Perl) trust the LINSTOR certificates without manual trust store configuration.

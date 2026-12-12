@@ -31,25 +31,40 @@ The system-wide `/etc/linstor/linstor-client.conf` written by `configure-client`
 ## Control node configuration
 
 By default the `linstor-client.conf` on the control node lives at `~/.config/linstor/linstor-client.conf`, the per-user location the `linstor` CLI and python-linstor read.
-Every inventory run from the same control node writes that one file, so two clusters managed from one machine, or two playbook runs in parallel, overwrite each other's controller list and token.
 
-Set `linstor_client_config_file` in inventory to give each cluster its own file:
+> [!IMPORTANT]
+> Every cluster deployed from the same control node uses this one file.
+> Deploying a second cluster, or running two playbooks at the same time, replaces the controller list and auth token of the first.
 
-```yaml
-all:
-  vars:
-    linstor_client_config_file: "{{ inventory_dir }}/.linstor/linstor-client.conf"
-    ssl_init_local_dir: "{{ inventory_dir }}/.linstor/ssl"
-```
+To keep the clusters apart, choose one of these options in each cluster's inventory:
 
-The collection's action plugin passes the same path to every `linbit.linstor` module that runs on the control node as its `config_file` option, so no task needs its own setting.
-`ssl_init_local_dir` does the same for the `ssl_init` CA and certificates.
-The directory holds an auth token and a CA private key, so keep it out of version control.
-Because it is ignored, `git clean -x` deletes it, and with it the only control node copy of the token and the CA key.
-When moving an existing token-authenticated cluster to a new path, copy its current `linstor-client.conf` there first, because the role does not carry the token over from the old location.
+1. Delegate the LINSTOR API calls to the first LINSTOR controller node:
 
-The role writes this file only when the LINSTOR modules run on the control node.
-When `linstor_api_delegate` points at a controller node, `client_install_local_config` defaults to `false` and the role writes nothing on the control node.
+   ```yaml
+   all:
+     vars:
+       linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+   ```
+
+   `client_install_local_config` then defaults to `false`, and the role writes nothing on the control node.
+   The control node also does not need `python-linstor`, because every node that `controller_install` or `satellite_install` deployed has it through `linstor-client`.
+   Delegation works even when a firewall closes the controller's REST API ports (3370 and 3371) to the control node, because Ansible only needs SSH to reach the nodes.
+
+1. Give each cluster its own folder with its own inventory, and keep the cluster's client configuration and CA in that folder:
+
+   ```yaml
+   all:
+     vars:
+       linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
+       ssl_init_local_dir: "{{ inventory_dir }}/linstor/ssl"
+   ```
+
+   The collection's action plugin passes the same path to every `linbit.linstor` module that runs on the control node as its `config_file` option, so you do not set it on each task.
+   `ssl_init_local_dir` does the same for the `ssl_init` CA and certificates.
+   The folder holds an auth token and a CA private key, so keep it out of version control.
+   If you add the folder to your Git ignore rules, `git clean -x` deletes it, and with it the only control node copy of the token and the CA key.
+   When moving an existing token-authenticated cluster to a new path, copy its current `linstor-client.conf` there first, because the role does not carry the token over from the old location.
+
 Setting `client_install_local_config: false` without delegating leaves the modules without a saved token or CA file, which only works against a cluster without token authentication or HTTPS.
 
 ## Dependencies

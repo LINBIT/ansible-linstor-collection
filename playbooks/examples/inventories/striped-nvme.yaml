@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes, each with three NVMe disks striped in one LVM thin pool
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_nvme_striped:
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200411
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200412
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200413
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_nvme_striped:
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200528
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200529
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200530
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_nvme_striped:
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200644
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200645
+        - /dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_S64HNS0W200646
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # With several devices and no lv_create_options, the role stripes the thin pool across them (-i 3 -I 64)
+    linstor_storage_pools:
+      - name: sp-nvme-striped
+        type: lvmthin
+        vg: drbdpool
+        physical_devices: "{{ physical_devices_nvme_striped | default([]) }}"
+
+    linstor_resource_groups:
+      - name: rg-3-replica
+        storage_pool: sp-nvme-striped
+        place_count: 3

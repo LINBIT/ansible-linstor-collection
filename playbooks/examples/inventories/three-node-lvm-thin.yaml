@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes, each a LINSTOR controller and a satellite with one disk in an LVM thin pool
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-CT4000P3PSSD8_2421E8B25921
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-CT4000P3PSSD8_2421E8B25BF4
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-CT4000P3PSSD8_2421E8B25C3A
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    linstor_storage_pools:
+      - name: sp-lvm-thin
+        type: lvmthin
+        vg: drbdpool
+        physical_devices: "{{ physical_devices_lvm_thin | default([]) }}"
+
+    linstor_resource_groups:
+      - name: rg-2-replica
+        storage_pool: sp-lvm-thin
+        place_count: 2

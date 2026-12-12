@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Deploy LINSTOR
+  hosts: linstor_cluster
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Install and initialize LINSTOR
+      ansible.builtin.import_role:
+        name: linbit.linstor.cluster_init
+      vars:
+        # customer: LINBIT Customer Portal, public: LINBIT PPA on Ubuntu or the public repository on Proxmox VE, none: your own repositories
+        cluster_init_repo_access: customer
+
+    - name: Create the HA targets and exports
+      ansible.builtin.import_role:
+        name: linbit.linstor.ha_gateway
+      when: (linstor_nfs_exports | default([]) + linstor_iscsi_targets | default([]) + linstor_nvmeof_targets | default([])) | length > 0

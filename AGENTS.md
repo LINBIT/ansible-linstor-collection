@@ -2,6 +2,13 @@
 
 `linbit.linstor` installs and configures the LINSTOR stack (controller, satellite, client, LINSTOR Gateway) and manages LINSTOR objects through python-linstor modules.
 
+To deploy a cluster with this collection, start from the [Quick start](playbooks/examples/README.md) and its example clusters in `playbooks/examples/`.
+
+The LINSTOR client keeps one configuration per user, so every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`.
+
+To deploy more than one cluster from the same control node, delegate the LINSTOR API calls to the first controller, as the examples do, or give each cluster its own folder.
+The [`client_install` README](roles/client_install/README.md#control-node-configuration) describes both options.
+
 ## Design rules
 
 - For network checks, use the `linbit.common.in_network` and `linbit.linstor.linstor_addr` filters, not `ansible.utils`, which needs `netaddr` on the control node.
@@ -98,11 +105,6 @@ A remote `linstor_api_delegate` keeps the play's become so it can read the token
   Local utility tasks (openssl, keytool, copying the CA to the control node, writing the local `linstor-client.conf`) keep `delegate_to: localhost`. Only LINSTOR API module calls use the variable.
   The delegate needs python-linstor 1.29.1 or later.
   Install it on the control node when it is the delegate, the default.
-
-> [!TIP]
-> To run the LINSTOR API calls on a cluster node instead, set `linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"`.
-> The control node then needs no python-linstor: a node that `controller_install` or `satellite_install` deployed has it through `linstor-client`.
-> This also reaches a controller API that the control node cannot reach directly.
 
 ### Module implementation gotchas
 

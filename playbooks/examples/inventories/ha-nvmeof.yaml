@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes with an LVM thin pool, and an HA NVMe-oF target that LINSTOR Gateway and DRBD Reactor fail over
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-INTEL_SSDPE2KX020T8_PHLJ912345672P0BGN
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-INTEL_SSDPE2KX020T8_PHLJ912345682P0BGN
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-INTEL_SSDPE2KX020T8_PHLJ912345692P0BGN
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # Install LINSTOR Gateway, which the playbook's ha_gateway step needs for the NVMe-oF target
+    cluster_init_linstor_gateway: true
+
+    linstor_storage_pools:
+      - name: sp-lvm-thin
+        type: lvmthin
+        vg: drbdpool
+        physical_devices: "{{ physical_devices_lvm_thin | default([]) }}"
+
+    linstor_resource_groups:
+      - name: rg-2-replica
+        storage_pool: sp-lvm-thin
+        place_count: 2
+
+    # linstor-0 and linstor-1 store the target's volume in their local storage pools, linstor-2 is a diskless tiebreaker
+    # Hosts connect over NVMe/TCP to 192.0.2.100:4420
+    linstor_nvmeof_targets:
+      - name: nvmeof-data
+        service_ips:
+          - 192.0.2.100/24
+        volumes:
+          - size: 100G
+        nodes:
+          - linstor-0
+          - linstor-1
+          - linstor-2
+        storage_pool: sp-lvm-thin

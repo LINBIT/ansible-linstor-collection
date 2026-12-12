@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes with one disk each in an LVM thin pool, and a resource group whose volumes LUKS encrypts
+# The LUKS layer sits between DRBD and the storage, so every replica is encrypted at rest on its node
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/nvme0n1 can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-KINGSTON_SKC3000D2048G_50026B7686A12345
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-KINGSTON_SKC3000D2048G_50026B7686A12346
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_thin:
+        - /dev/disk/by-id/nvme-KINGSTON_SKC3000D2048G_50026B7686A12347
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # The controller creates the LINSTOR master passphrase from this value and unlocks it on every start
+    # Define vault_linstor_master_passphrase with ansible-vault, and run the playbook with --ask-vault-pass
+    linstor_master_passphrase: "{{ vault_linstor_master_passphrase }}"
+
+    linstor_storage_pools:
+      - name: sp-lvm-thin
+        type: lvmthin
+        vg: drbdpool
+        physical_devices: "{{ physical_devices_lvm_thin | default([]) }}"
+
+    linstor_resource_groups:
+      - name: rg-2-replica-luks
+        storage_pool: sp-lvm-thin
+        place_count: 2
+        layer_list: [DRBD, LUKS, STORAGE]

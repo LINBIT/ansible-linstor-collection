@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    The new ``playbooks/examples/`` folder holds a Quick start, one playbook, and inventories for an
+    LVM thin pool, a single network, an install without storage, striped NVMe disks, LVM RAID 5, LVM
+    RAID 5 with an NVMe write cache, a ZFS thin pool, SSL with mTLS, LUKS encryption, a Proxmox VE
+    cluster with a QDevice, ten nodes with diskless clients, and HA NFS, iSCSI, and NVMe-oF targets,
+    each deployed with ``cluster_init``.

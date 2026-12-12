@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MIT
+---
+# Three combined nodes, each with three SATA hard disks in an LVM thin pool on LVM RAID 5
+# RAID 5 tolerates one failed drive per node without rebuilding the storage pool, at the cost of one drive of usable capacity per node
+# Without local RAID, as in striped-nvme.yaml, DRBD detaches the affected volumes from a failed drive
+# and serves their I/O over the network from another replica until the pool is rebuilt
+# Name each host after its hostname (uname -n), because LINSTOR registers the nodes under these names
+# Kernel names such as /dev/sdb can change between boots, so list disks by ID (ls -l /dev/disk/by-id/)
+# The storage_pool role wipes the listed devices when it creates the pool
+
+linstor_controllers:
+  hosts:
+    linstor-0:
+      ansible_host: 192.0.2.10
+      linstor_ip: "{{ ansible_host }}"  # LINSTOR management
+      physical_devices_lvm_raid5:
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EG6J6XC
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EHB73KB
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EHEMXMC
+      replication_ip: 198.51.100.10  # DRBD replication
+    linstor-1:
+      ansible_host: 192.0.2.11
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_raid5:
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EG6K2PB
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EH9L0RC
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EHD4WTC
+      replication_ip: 198.51.100.11
+    linstor-2:
+      ansible_host: 192.0.2.12
+      linstor_ip: "{{ ansible_host }}"
+      physical_devices_lvm_raid5:
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EG7A9NC
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EHA5QXB
+        - /dev/disk/by-id/ata-HUS726060ALA640_1EHF2M8C
+      replication_ip: 198.51.100.12
+
+linstor_satellites:
+  children:
+    linstor_controllers:
+
+linstor_cluster:
+  children:
+    linstor_controllers:
+    linstor_satellites:
+
+all:
+  vars:
+    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # raid5 needs three or more disks per node, raid6 five or more
+    linstor_storage_pools:
+      - name: sp-lvm-raid5
+        type: lvmthin
+        vg: drbdpool
+        raid: raid5
+        physical_devices: "{{ physical_devices_lvm_raid5 | default([]) }}"
+
+    linstor_resource_groups:
+      - name: rg-2-replica
+        storage_pool: sp-lvm-raid5
+        place_count: 2
