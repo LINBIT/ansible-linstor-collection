@@ -18,7 +18,8 @@
 #   - rerun: an export added to a deployed target and a new service IP are
 #     refused, a LUN added with the linstor-gateway CLI while the target was
 #     stopped is accepted, and a new target deploys while a deployed one is
-#     active away from its first node
+#     active away from its first node, and the service IP of a deployed
+#     target that is not in the list is refused
 #   - negative: a target setting both nodes and resource_group must be rejected
 #   - LINSTOR GUI access: the daemon allows the GUI's browser origin and no other
 #
@@ -170,6 +171,7 @@
       - { name: gw-iscsi-rgvg, state: absent }
       - { name: gw-clicreate, state: absent }
       - { name: gw-iscsi-add, state: absent }
+      - { name: gw-iscsi-dup, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }
@@ -870,6 +872,57 @@
         quiet: true
       run_once: true  # noqa: run-once[task]
 
+- name: Rerun - refuse a service IP that another deployed target uses
+  hosts: linstor_satellites[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Verify ha_gateway refuses the service IP of a deployed target that is not in the list
+      block:
+        - name: Run ha_gateway with a new target on the service IP of gw-iscsi-add
+          ansible.builtin.import_role:
+            name: linbit.linstor.ha_gateway
+          vars:
+            linstor_nfs_exports: []
+            linstor_nvmeof_targets: []
+            linstor_iscsi_targets:
+              - name: gw-iscsi-dup
+                service_ips:
+                  - "{{ _gw_ips[11] }}/{{ _gw_prefix }}"
+                volumes:
+                  - size: 100M
+                nodes: "{{ _gw_nodes }}"
+                storage_pool: "{{ test_storage_pool | default('sp0') }}"
+        - name: Fail because the role accepted the used service IP
+          ansible.builtin.fail:
+            msg: "ha_gateway deployed gw-iscsi-dup on the service IP of gw-iscsi-add"
+      rescue:
+        - name: Confirm the failure was the service IP guard
+          ansible.builtin.assert:
+            that: _failed_text is search('Another deployed gateway target uses')
+            fail_msg: "ha_gateway failed for the wrong reason: {{ _failed_text }}"
+            success_msg: "ha_gateway refused the service IP of the deployed gw-iscsi-add"
+            quiet: true
+          vars:
+            _failed_text: >-
+              {{ (ansible_failed_result.msg | default('')) ~ ' '
+                 ~ (ansible_failed_result.results | default([])
+                    | selectattr('msg', 'defined') | map(attribute='msg') | join(' ')) }}
+
+    - name: List resources after the refused run
+      ansible.builtin.command: linstor resource list
+      register: _rl_dup
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+
+    - name: Assert the refused run created no resource
+      ansible.builtin.assert:
+        that: _rl_dup.stdout is not search('gw-iscsi-dup')
+        fail_msg: "The refused run created gw-iscsi-dup:\n{{ _rl_dup.stdout }}"
+        success_msg: "The refused run created no resource"
+        quiet: true
+
 - name: Negative test - reject nodes combined with resource_group
   hosts: linstor_controllers[0]
   any_errors_fatal: true
@@ -919,6 +972,7 @@
       - { name: gw-iscsi-rgvg, state: absent }
       - { name: gw-clicreate, state: absent }
       - { name: gw-iscsi-add, state: absent }
+      - { name: gw-iscsi-dup, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }

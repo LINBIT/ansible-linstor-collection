@@ -17,6 +17,8 @@ A pre-flight check asserts that `drbd-reactor.service` exists on each target's s
 Setting `state: absent` on a target removes the promoter config (undeploying from all satellites) and deletes the LINSTOR resource.
 Like `linstor-gateway create`, the role fails when the definition of a deployed target changes its volumes, exports, export order or service IPs.
 Change a deployed target with the `linstor-gateway` CLI, for example `linstor-gateway iscsi add-volume`.
+The role also fails when another deployed gateway target uses one of its service IPs.
+That includes a target that is not in the definition and one that the same run removes with `state: absent`.
 `platform_storage` on a target selects the storage that the platform integration roles in `linbit.linstor_integrations` create on it, such as a Proxmox VE storage or an oVirt data domain.
 It takes the same values as `platform_storage` on a `linstor_resource_groups` entry of the `resource_group` role.
 This role does not use the key: the integration roles read it from these inventory lists through the `linbit.linstor.gateway_targets` filter.

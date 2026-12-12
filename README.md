@@ -100,7 +100,7 @@ Custom Ansible modules for managing LINSTOR objects declaratively. Install [`pyt
 | `key_value_store` | Manage LINSTOR key-value store instances |
 | `key_value_store_info` | Read-only query for a key-value store's entries (requires `name`) |
 | `file` | Manage LINSTOR external files (used by `ha_gateway` to push promoter configs) |
-| `file_info` | Read-only query for a LINSTOR external file's content (requires `path`) |
+| `file_info` | Read-only query for a LINSTOR external file's content, or without `path` for the paths of all external files |
 | `error_report_info` | Read-only query for error reports (filter by `nodes`, `since` and `to`, or `ids`) |
 | `sos_report` | Create an SOS report and download it to the host that runs the module (event module, not idempotent) |
 | `linstor_installed` | Read-only check returning whether `linstor-controller` or `linstor-satellite` is installed on a node (used to gate integration plays) |

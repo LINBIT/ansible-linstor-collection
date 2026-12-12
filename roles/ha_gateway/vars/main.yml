@@ -16,6 +16,15 @@ _ha_gw_targets: >-
 
 _ha_gw_all_resource_names: "{{ _ha_gw_targets | map(attribute='resource') | list }}"
 
+_ha_gw_wanted_ips: >-
+  {%- set result = [] -%}
+  {%- for t in _ha_gw_targets | selectattr('state', 'eq', 'present') -%}
+    {%- for ip in t.service_ips -%}
+      {%- set _ = result.append({'ip': ip, 'promoter': '/etc/drbd-reactor.d/linstor-gateway-' ~ t.type ~ '-' ~ t.resource ~ '.toml'}) -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {{ result }}
+
 _ha_gw_mkfs_opts: >-
   {%- if ha_gateway_fstype == 'ext4' -%}
     -b {{ ha_gateway_filesystem_blocksize }}

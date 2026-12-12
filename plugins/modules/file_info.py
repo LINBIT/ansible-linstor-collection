@@ -4,17 +4,19 @@
 DOCUMENTATION = r'''
 ---
 module: file_info
-short_description: Query a LINSTOR external file
+short_description: Query LINSTOR external files
 version_added: "0.9.10"
 description:
-  - Returns a LINSTOR external file's existence and content.
+  - Returns a LINSTOR external file's existence and content, or the paths of all external
+    files when O(path) is omitted.
   - Read-only; C(changed) is always C(false).
-  - O(path) is required; this module returns a single external file.
 options:
   path:
-    description: Path of the external file to query.
+    description:
+      - Path of the external file to query.
+      - If omitted, the module returns the paths of all external files in RV(files), without
+        their content.
     type: str
-    required: true
 extends_documentation_fragment:
   - linbit.linstor.connection
 requirements:
@@ -48,21 +50,32 @@ EXAMPLES = r'''
     var: gw_file.content
   when: gw_file.exists
   run_once: true  # noqa: run-once[task]
+
+- name: List all LINSTOR external files
+  linbit.linstor.file_info:
+  register: all_files
+  delegate_to: localhost
+  run_once: true  # noqa: run-once[task]
 '''
 
 RETURN = r'''
 path:
   description: The external file path.
   type: str
-  returned: always
+  returned: when O(path) is given
 exists:
   description: Whether the external file exists.
   type: bool
-  returned: always
+  returned: when O(path) is given
 content:
   description: The file content, decoded as UTF-8.
   type: str
   returned: when the file exists
+files:
+  description: The paths of all external files, sorted.
+  type: list
+  elements: str
+  returned: when O(path) is omitted
 '''
 
 import base64
@@ -96,6 +109,20 @@ def get_file(lin, path):
     return files
 
 
+def list_paths(lin):
+    """Return the sorted paths of all external files."""
+    paths = []
+    for reply in lin.file_list() or []:
+        if isinstance(reply, linstor.responses.ApiCallResponse):
+            if reply.is_error():
+                raise linstor.LinstorApiCallError(reply)
+            continue
+        files = reply.files
+        for external_file in files if isinstance(files, list) else [files]:
+            paths.append(external_file.path)
+    return sorted(paths)
+
+
 def decode_content(external_file):
     """Return the file's content as bytes, decoding base64 if needed."""
     content = external_file.content
@@ -112,7 +139,7 @@ def decode_content(external_file):
 def main():
     argument_spec = linstor_argument_spec()
     argument_spec.update(dict(
-        path=dict(type='str', required=True),
+        path=dict(type='str'),
     ))
 
     module = AnsibleModule(
@@ -125,6 +152,8 @@ def main():
     lin = get_linstor_connection(module)
 
     try:
+        if path is None:
+            module.exit_json(changed=False, files=list_paths(lin))
         existing = get_file(lin, path)
         if existing is None:
             module.exit_json(changed=False, path=path, exists=False)
@@ -134,7 +163,7 @@ def main():
             content=current_bytes.decode('utf-8', errors='replace'))
     except Exception as e:
         module.fail_json(
-            msg="Unexpected error querying external file '%s': %s" % (path, str(e)),
+            msg="Unexpected error querying external file '%s': %s" % (path or '(all)', str(e)),
             exception=traceback.format_exc())
     finally:
         lin.disconnect()

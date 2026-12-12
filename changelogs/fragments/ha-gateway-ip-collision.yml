@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    file_info - without ``path``, the module returns the paths of all external files in
+    ``files``.
+bugfixes:
+  - >-
+    ha_gateway - a target whose service IP is already used by another deployed gateway target
+    fails the run, as ``linstor-gateway create`` does, also when that target is not in the
+    definition. Before, a renamed target came up next to the old one with the same service IP.

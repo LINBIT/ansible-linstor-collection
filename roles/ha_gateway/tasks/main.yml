@@ -38,6 +38,47 @@
          | map(attribute='service_ips') | flatten }}
   run_once: true  # noqa: run-once[task]
 
+- name: List LINSTOR external files
+  linbit.linstor.file_info:
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  run_once: true  # noqa: run-once[task]
+  register: _ha_gw_files
+
+- name: Read the deployed gateway promoters
+  linbit.linstor.file_info:
+    path: "{{ _path }}"
+  loop: "{{ _ha_gw_files.files | select('match', '/etc/drbd-reactor.d/linstor-gateway-') | list }}"
+  loop_control:
+    loop_var: _path
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  run_once: true  # noqa: run-once[task]
+  register: _ha_gw_deployed_promoters
+
+- name: Validate service IPs are not used by another deployed gateway target
+  ansible.builtin.assert:
+    that: _conflicts | length == 0
+    fail_msg: >-
+      Another deployed gateway target uses these service IPs: {{ _conflicts | join(', ') }}.
+      Remove that target with state: absent first.
+    quiet: true
+  vars:
+    _conflicts: >-
+      {%- set result = [] -%}
+      {%- for promoter in _ha_gw_deployed_promoters.results | selectattr('exists') -%}
+        {%- set used = promoter.content | regex_findall('IPaddr2 [^"]*? ip=([^ "]+)') -%}
+        {%- for wanted in _ha_gw_wanted_ips -%}
+          {%- if wanted.ip in used and wanted.promoter != promoter._path -%}
+            {%- set _ = result.append(wanted.ip ~ ' (' ~ promoter._path ~ ')') -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {{ result | unique }}
+  run_once: true  # noqa: run-once[task]
+
 - name: Deploy iSCSI targets
   ansible.builtin.include_tasks: prepare-target.yml
   vars:
