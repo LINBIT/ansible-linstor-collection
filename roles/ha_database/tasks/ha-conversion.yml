@@ -214,6 +214,7 @@
 
 - name: Wait for LINSTOR controller to be ready
   ansible.builtin.wait_for:
+    host: "{{ linstor_ha_vip or 'localhost' }}"
     port: 3370
     timeout: 30
   when: inventory_hostname == _ha_db_primary_node

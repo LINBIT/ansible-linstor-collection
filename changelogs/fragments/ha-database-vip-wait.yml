@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    ha_database - with ``linstor_ha_vip`` set, the conversion waits for the LINSTOR controller to
+    answer on the VIP instead of on the node's own address, so a VIP that does not come up fails
+    the run.
