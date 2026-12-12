@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ha_database, cluster_init, ssl_init - a run with a ``linstor_ha_vip`` that differs from the VIP
+    the cluster was converted with fails, and ``cluster_init`` and ``ssl_init`` fail before they
+    change anything.
+    Before, ``ssl_init`` reissued the certificates for the new address while ``ha_database``
+    skipped the converted cluster and kept the old VIP, so the cluster served a VIP its
+    certificates no longer covered, or no VIP at all after ``linstor_ha_vip`` was added.
+  - >-
+    client_install - a render of the control node ``linstor-client.conf`` without SSL settings,
+    such as the one ``satellite_install`` and ``controller_install`` run, keeps the saved
+    ``linstor+ssl`` scheme and certificate paths of the same cluster. Before, every rerun wrote the
+    file without SSL until ``ssl_init`` restored it, so a run that failed in between left the
+    LINSTOR client on the control node unable to reach the controller.

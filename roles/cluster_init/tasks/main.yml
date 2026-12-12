@@ -24,6 +24,21 @@
     quiet: true
   run_once: true  # noqa: run-once[task]
 
+- name: Check the HA controller VIP
+  tags:
+    - linstor
+    - linstor_ssl
+    - linstor_ha_database
+  ansible.builtin.include_role:
+    name: linbit.linstor.ha_database
+    tasks_from: check-vip
+    apply:
+      tags:
+        - linstor
+        - linstor_ssl
+        - linstor_ha_database
+  when: cluster_init_ha_database | bool
+
 - name: Configure LINBIT public repo
   tags:
     - linstor

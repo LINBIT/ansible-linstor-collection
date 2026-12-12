@@ -21,6 +21,8 @@
 #   6. The control node reaches the active controller through the API modules
 #   7. With SSL and linstor_ha_vip, the controller answers on the VIP with a certificate
 #      the cluster CA verifies
+# After the failover, ha_database refuses a linstor_ha_vip that differs from the VIP of
+# the conversion.
 # The failover evicts linstor_db from the active node with drbd-reactorctl, and
 # another combined node must take over.
 #
@@ -65,3 +67,29 @@
         fail_msg: The LINSTOR controller still runs on {{ _hadb_test_before }} after the eviction.
         quiet: true
       run_once: true  # noqa: run-once[task]
+
+- name: Verify ha_database refuses a changed VIP
+  hosts: linstor_controllers[0]
+  any_errors_fatal: true
+  become: true
+  vars:
+    linstor_ha_vip: 192.0.2.10
+  tasks:
+    - name: End the play when the test VIP is overridden
+      ansible.builtin.meta: end_host
+      when: linstor_ha_vip != '192.0.2.10'
+
+    - name: Verify ha_database refuses a VIP that differs from the VIP of the conversion
+      block:
+        - name: Run ha_database with another VIP
+          ansible.builtin.import_role:
+            name: linbit.linstor.ha_database
+        - name: Fail because the role accepted the changed VIP
+          ansible.builtin.fail:
+            msg: "ha_database accepted a linstor_ha_vip that differs from the VIP of the conversion"
+      rescue:
+        - name: Confirm the failure was the VIP guard
+          ansible.builtin.assert:
+            that: ansible_failed_result.msg | default('') is search('does not change the VIP of a converted cluster')
+            fail_msg: "ha_database failed for the wrong reason: {{ ansible_failed_result.msg | default('') }}"
+            quiet: true

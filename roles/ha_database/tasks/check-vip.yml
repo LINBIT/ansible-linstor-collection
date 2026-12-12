@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Read the HA database promoter config
+  ansible.builtin.slurp:
+    src: "/etc/drbd-reactor.d/{{ _ha_db_res }}.toml"
+  when: inventory_hostname in groups['linstor_controllers']
+  register: _ha_db_vip_promoter
+  failed_when: false
+
+- name: Fail if linstor_ha_vip differs from the VIP of the converted cluster
+  ansible.builtin.assert:
+    that: (linstor_ha_vip | default('')) == _deployed_vip
+    fail_msg: >-
+      The cluster is already HA with the VIP '{{ _deployed_vip }}', and linstor_ha_vip is
+      '{{ linstor_ha_vip | default('') }}'. ha_database does not change the VIP of a converted
+      cluster. Set linstor_ha_vip to '{{ _deployed_vip }}'.
+    quiet: true
+  vars:
+    _promoters: >-
+      {{ ansible_play_hosts | map('extract', hostvars) | selectattr('_ha_db_vip_promoter', 'defined')
+         | map(attribute='_ha_db_vip_promoter') | selectattr('content', 'defined') | list }}
+    _deployed_vip: >-
+      {{ _promoters[0].content | b64decode | regex_findall('IPaddr2 ha_db_vip ip=([^ "]+)')
+         | first | default('') }}
+  when: _promoters | length > 0
+  run_once: true  # noqa: run-once[task]

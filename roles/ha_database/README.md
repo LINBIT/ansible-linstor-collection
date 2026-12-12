@@ -49,6 +49,7 @@ See `defaults/main.yml`.
 
 `linstor_ha_vip` floats an IPaddr2 resource with the active controller, for example `10.0.0.100`.
 Set it once in the inventory: `ssl_init` adds it to the controller certificates, and `gateway_install` allows the LINSTOR GUI on it.
+Once the cluster is converted, the role fails when `linstor_ha_vip` differs from the VIP of the conversion, and `cluster_init` and `ssl_init` fail before they change anything.
 LINSTOR clients do not use it, since every client config lists all controllers and the client fails over across them on its own.
 The VIP serves the LINSTOR GUI and storage plugins that take a single controller address.
 When set, the role installs the IPaddr2 OCF resource agent through `linbit.drbd_reactor.resource_agents_upstream` (narrowed to just `IPaddr2`) on combined nodes where it is not already present.

@@ -25,6 +25,7 @@ The client config lists every controller and never the HA controller VIP, since 
 The token-bearing configs are written by the `configure-control-node` task (the Ansible control node's `linstor_client_config_file`) and the `configure-controller-node` task (a controller's `/root/.config/linstor/linstor-client.conf`), both at mode `0600`.
 The `auth_init` role drives both.
 The control node render preserves an `auth-token` already present in the file when the file shares at least one controller address with the inventory, so re-runs and controller additions do not strip a saved token and a cluster at other addresses never inherits it.
+With `linstor_ssl` true, a caller that passes no SSL settings, as the install roles do, also keeps the saved `linstor+ssl` scheme, `cafile`, `certfile` and `keyfile` of that cluster.
 The system-wide `/etc/linstor/linstor-client.conf` written by `configure-client` never carries the token and stays a stock `0644` file.
 
 ## Control node configuration

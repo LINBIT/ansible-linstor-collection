@@ -25,6 +25,9 @@
       - min
   when: ansible_facts['os_family'] is not defined
 
+- name: Check the HA controller VIP
+  ansible.builtin.include_tasks: check-vip.yml
+
 - name: Query storage pools to find diskful nodes
   linbit.linstor.storage_pool_info:
   delegate_to: "{{ linstor_api_delegate }}"

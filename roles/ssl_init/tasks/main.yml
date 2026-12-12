@@ -18,6 +18,11 @@
     quiet: true
   run_once: true  # noqa: run-once[task]
 
+- name: Check the HA controller VIP
+  ansible.builtin.include_role:
+    name: linbit.linstor.ha_database
+    tasks_from: check-vip
+
 - name: Gather controller service facts
   ansible.builtin.service_facts:
   when: inventory_hostname in groups['linstor_controllers']

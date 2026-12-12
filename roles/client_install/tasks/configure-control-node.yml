@@ -12,22 +12,37 @@
       become: false
       run_once: true  # noqa: run-once[task]
 
-    # Keep a saved auth-token across re-renders, but only for a cluster that shares a controller
-    - name: Resolve auth token to preserve in control node config
+    # Re-renders without these settings, such as the install roles' calls, keep the saved ones of the same cluster
+    - name: Resolve the auth token and SSL settings to preserve in control node config
       ansible.builtin.set_fact:
         _client_install_local_auth_token: >-
-          {{ linstor_client_auth_token | default('')
-             or (_client_install_saved_token
-                 if _client_install_saved_controllers | replace('linstor+ssl://', '') | replace('[', '') | replace(']', '')
-                    | split(',') | intersect(linstor_controller_addresses) | length > 0
-                 else '') }}
+          {{ linstor_client_auth_token | default('') or (_saved_token if _same_cluster else '') }}
+        _client_install_local_ssl: >-
+          {{ {'https': true, 'cafile': _saved_cafile, 'certfile': _saved_certfile, 'keyfile': _saved_keyfile}
+             if not (linstor_client_https | bool or linstor_client_cafile | length > 0)
+                and linstor_ssl | default(false) | bool
+                and _same_cluster and _saved_controllers is match('linstor[+]ssl://')
+             else {'https': linstor_client_https | bool, 'cafile': linstor_client_cafile,
+                   'certfile': linstor_client_certfile, 'keyfile': linstor_client_keyfile} }}
       vars:
-        _client_install_saved_token: >-
-          {{ lookup('ansible.builtin.ini', 'auth-token', section='global',
-                    file=linstor_client_config_file, default='', errors='ignore') }}
-        _client_install_saved_controllers: >-
+        _saved_controllers: >-
           {{ lookup('ansible.builtin.ini', 'controllers', section='global',
                     file=linstor_client_config_file, default='', errors='ignore') }}
+        _saved_token: >-
+          {{ lookup('ansible.builtin.ini', 'auth-token', section='global',
+                    file=linstor_client_config_file, default='', errors='ignore') }}
+        _saved_cafile: >-
+          {{ lookup('ansible.builtin.ini', 'cafile', section='global',
+                    file=linstor_client_config_file, default='', errors='ignore') }}
+        _saved_certfile: >-
+          {{ lookup('ansible.builtin.ini', 'certfile', section='global',
+                    file=linstor_client_config_file, default='', errors='ignore') }}
+        _saved_keyfile: >-
+          {{ lookup('ansible.builtin.ini', 'keyfile', section='global',
+                    file=linstor_client_config_file, default='', errors='ignore') }}
+        _same_cluster: >-
+          {{ _saved_controllers | replace('linstor+ssl://', '') | replace('[', '') | replace(']', '')
+             | split(',') | intersect(linstor_controller_addresses) | length > 0 }}
       no_log: true
 
     - name: Render control node linstor-client.conf
@@ -37,6 +52,10 @@
         mode: '0600'
       vars:
         linstor_client_auth_token: "{{ _client_install_local_auth_token }}"
+        linstor_client_https: "{{ _client_install_local_ssl.https }}"
+        linstor_client_cafile: "{{ _client_install_local_ssl.cafile }}"
+        linstor_client_certfile: "{{ _client_install_local_ssl.certfile }}"
+        linstor_client_keyfile: "{{ _client_install_local_ssl.keyfile }}"
       delegate_to: localhost
       become: false
       run_once: true  # noqa: run-once[task]
