@@ -70,17 +70,24 @@ import traceback
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection import (
+    HAS_LINSTOR,
     linstor_argument_spec,
     get_linstor_connection,
 )
+
+if HAS_LINSTOR:
+    import linstor
+    from linstor import sharedconsts
 
 
 def get_file(lin, path):
     """Return the ExternalFile object for the given path, or None if missing."""
     try:
         resp = lin.file_show(path)
-    except Exception:
-        return None
+    except linstor.LinstorApiCallError as e:
+        if e.main_error.is_error(sharedconsts.FAIL_NOT_FOUND_EXT_FILE):
+            return None
+        raise
     if resp is None:
         return None
     files = resp.files if hasattr(resp, 'files') else resp

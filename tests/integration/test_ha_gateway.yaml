@@ -15,6 +15,10 @@
 #     covering a LUKS and a non-LUKS target
 #   - reverse interop: a target created by the linstor-gateway CLI is removed
 #     by the role's state=absent
+#   - rerun: an export added to a deployed target and a new service IP are
+#     refused, a LUN added with the linstor-gateway CLI while the target was
+#     stopped is accepted, and a new target deploys while a deployed one is
+#     active away from its first node
 #   - negative: a target setting both nodes and resource_group must be rejected
 #   - LINSTOR GUI access: the daemon allows the GUI's browser origin and no other
 #
@@ -64,7 +68,7 @@
           {%- set b = _gw_ipv4.broadcast.split('.') | map('int') | list -%}
           {%- set top = ((b[0] * 256 + b[1]) * 256 + b[2]) * 256 + b[3] -%}
           {%- set result = [] -%}
-          {%- for k in range(1, 11) -%}
+          {%- for k in range(1, 13) -%}
             {%- set n = top - k -%}
             {%- set _ = result.append([n // 16777216, n // 65536 % 256, n // 256 % 256, n % 256] | join('.')) -%}
           {%- endfor -%}
@@ -165,6 +169,7 @@
       - { name: gw-iscsi-luks, state: absent }
       - { name: gw-iscsi-rgvg, state: absent }
       - { name: gw-clicreate, state: absent }
+      - { name: gw-iscsi-add, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }
@@ -627,6 +632,244 @@
         quiet: true
       run_once: true  # noqa: run-once[task]
 
+- name: Rerun - refuse changes to the volumes or addresses of a deployed target
+  hosts: linstor_satellites[0]
+  any_errors_fatal: true
+  become: true
+  vars:
+    _failed_text: >-
+      {{ (ansible_failed_result.msg | default('')) ~ ' '
+         ~ (ansible_failed_result.results | default([])
+            | selectattr('msg', 'defined') | map(attribute='msg') | join(' ')) }}
+  tasks:
+    - name: Verify ha_gateway refuses an export added to a deployed NFS export
+      block:
+        - name: Run ha_gateway with a second export on gw-nfs
+          ansible.builtin.import_role:
+            name: linbit.linstor.ha_gateway
+          vars:
+            linstor_iscsi_targets: []
+            linstor_nvmeof_targets: []
+            linstor_nfs_exports:
+              - name: gw-nfs
+                service_ips:
+                  - "{{ _gw_ips[3] }}"
+                exports:
+                  - path: /data
+                    size: 100M
+                  - path: /more
+                    size: 100M
+                nodes: "{{ _gw_nodes }}"
+                storage_pool: "{{ test_storage_pool | default('sp0') }}"
+                layer_list:
+                  - DRBD
+                  - LUKS
+                  - STORAGE
+        - name: Fail because the role accepted the added export
+          ansible.builtin.fail:
+            msg: "ha_gateway accepted an export added to the deployed gw-nfs"
+      rescue:
+        - name: Confirm the failure was the deployed target guard
+          ansible.builtin.assert:
+            that: _failed_text is search('already deployed')
+            fail_msg: "ha_gateway failed for the wrong reason: {{ _failed_text }}"
+            success_msg: "ha_gateway refused the export added to the deployed gw-nfs"
+            quiet: true
+
+    - name: Verify ha_gateway refuses a new service IP on a deployed iSCSI target
+      block:
+        - name: Run ha_gateway with another service IP on gw-iscsi-plain
+          ansible.builtin.import_role:
+            name: linbit.linstor.ha_gateway
+          vars:
+            linstor_nfs_exports: []
+            linstor_nvmeof_targets: []
+            linstor_iscsi_targets:
+              - name: gw-iscsi-plain
+                service_ips:
+                  - "{{ _gw_ips[10] }}/{{ _gw_prefix }}"
+                volumes:
+                  - size: 100M
+                nodes: "{{ _gw_nodes }}"
+                storage_pool: "{{ test_storage_pool | default('sp0') }}"
+        - name: Fail because the role accepted the new service IP
+          ansible.builtin.fail:
+            msg: "ha_gateway accepted a new service IP on the deployed gw-iscsi-plain"
+      rescue:
+        - name: Confirm the failure was the deployed target guard
+          ansible.builtin.assert:
+            that: _failed_text is search('already deployed')
+            fail_msg: "ha_gateway failed for the wrong reason: {{ _failed_text }}"
+            success_msg: "ha_gateway refused the new service IP on the deployed gw-iscsi-plain"
+            quiet: true
+
+    - name: Read the promoters of the refused targets
+      linbit.linstor.file_info:
+        path: "/etc/drbd-reactor.d/linstor-gateway-{{ item }}.toml"
+      loop:
+        - nfs-gw-nfs
+        - iscsi-gw-iscsi-plain
+      register: _refused_promoters
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
+      environment:
+        LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+
+    - name: Assert the refused runs left both promoters as deployed
+      ansible.builtin.assert:
+        that:
+          - _refused_promoters.results[0].content is not search('/dev/drbd/by-res/gw-nfs/2')
+          - _refused_promoters.results[1].content is search('ip=' ~ _gw_ips[0])
+          - _refused_promoters.results[1].content is not search('ip=' ~ _gw_ips[10])
+        fail_msg: "A refused ha_gateway run changed a deployed promoter"
+        success_msg: "The refused runs changed no deployed promoter"
+        quiet: true
+
+- name: Rerun - accept a volume added with the linstor-gateway CLI while the target was stopped
+  hosts: linstor_cluster
+  any_errors_fatal: true
+  become: true
+  vars:
+    _gw_cli_host: "{{ (groups.get('linstor_gateway_satellites', []) or groups['linstor_satellites']) | first }}"
+    _gw_plain_iqn: iqn.2026-06.com.linbit:gw-iscsi-plain
+    linstor_nfs_exports: []
+    linstor_nvmeof_targets: []
+    linstor_iscsi_targets:
+      - name: gw-iscsi-plain
+        service_ips:
+          - "{{ _gw_ips[0] }}/{{ _gw_prefix }}"
+        volumes:
+          - size: 100M
+          - size: 100M
+        nodes: "{{ _gw_nodes }}"
+        storage_pool: "{{ test_storage_pool | default('sp0') }}"
+  tasks:
+    - name: Add a second LUN to gw-iscsi-plain with the linstor-gateway CLI
+      ansible.builtin.command: "linstor-gateway iscsi {{ item }}"
+      loop:
+        - "stop {{ _gw_plain_iqn }}"
+        - "add-volume {{ _gw_plain_iqn }} 2 100M"
+        - "start {{ _gw_plain_iqn }}"
+      changed_when: true
+      delegate_to: "{{ _gw_cli_host }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Run ha_gateway with the second LUN in the definition
+      ansible.builtin.import_role:
+        name: linbit.linstor.ha_gateway
+
+    - name: Wait for gw-iscsi-plain to be in use again
+      ansible.builtin.command: linstor resource list --resources gw-iscsi-plain
+      register: _plain_rl
+      until: _plain_rl.stdout is search('InUse')
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+- name: Rerun - add a target while a deployed one is active away from its first node
+  hosts: linstor_cluster
+  any_errors_fatal: true
+  become: true
+  vars:
+    linstor_nfs_exports: []
+    linstor_nvmeof_targets: []
+    linstor_iscsi_targets:
+      - name: gw-iscsi-plain
+        service_ips:
+          - "{{ _gw_ips[0] }}/{{ _gw_prefix }}"
+        volumes:
+          - size: 100M
+          - size: 100M
+        nodes: "{{ _gw_nodes }}"
+        storage_pool: "{{ test_storage_pool | default('sp0') }}"
+      - name: gw-iscsi-add
+        service_ips:
+          - "{{ _gw_ips[11] }}/{{ _gw_prefix }}"
+        volumes:
+          - size: 100M
+        nodes: "{{ _gw_nodes }}"
+        storage_pool: "{{ test_storage_pool | default('sp0') }}"
+  tasks:
+    - name: Read the role of gw-iscsi-plain on its first node
+      ansible.builtin.command: drbdadm role gw-iscsi-plain
+      register: _plain_role
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ _gw_nodes[0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Move gw-iscsi-plain off its first node
+      ansible.builtin.command: drbd-reactorctl evict linstor-gateway-iscsi-gw-iscsi-plain
+      when: _plain_role.stdout is search('Primary')
+      changed_when: true
+      delegate_to: "{{ _gw_nodes[0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Wait for gw-iscsi-plain to leave its first node
+      ansible.builtin.command: drbdadm role gw-iscsi-plain
+      register: _plain_left
+      until: _plain_left.stdout is not search('Primary')
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ _gw_nodes[0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Wait for gw-iscsi-plain to be in use on another node
+      ansible.builtin.command: linstor resource list --resources gw-iscsi-plain
+      register: _plain_moved
+      until: _plain_moved.stdout is search('InUse')
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Run ha_gateway with a new target next to the deployed one
+      ansible.builtin.import_role:
+        name: linbit.linstor.ha_gateway
+
+    - name: Wait for gw-iscsi-add to be in use
+      ansible.builtin.command: linstor resource list --resources gw-iscsi-add
+      register: _add_rl
+      until: _add_rl.stdout is search('InUse')
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Read gw-iscsi-plain after the run
+      ansible.builtin.command: linstor resource list --resources gw-iscsi-plain
+      register: _plain_after
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Read the role of gw-iscsi-plain on its first node after the run
+      ansible.builtin.command: drbdadm role gw-iscsi-plain
+      register: _plain_role_after
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ _gw_nodes[0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Assert the old target kept running away from its first node
+      ansible.builtin.assert:
+        that:
+          - _plain_after.stdout is search('InUse')
+          - _plain_role_after.stdout is not search('Primary')
+        fail_msg: "Adding gw-iscsi-add disturbed gw-iscsi-plain:\n{{ _plain_after.stdout }}"
+        success_msg: "gw-iscsi-add came up while gw-iscsi-plain stayed active away from its first node"
+        quiet: true
+      run_once: true  # noqa: run-once[task]
+
 - name: Negative test - reject nodes combined with resource_group
   hosts: linstor_controllers[0]
   any_errors_fatal: true
@@ -675,6 +918,7 @@
       - { name: gw-iscsi-luks, state: absent }
       - { name: gw-iscsi-rgvg, state: absent }
       - { name: gw-clicreate, state: absent }
+      - { name: gw-iscsi-add, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }

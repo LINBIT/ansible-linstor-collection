@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ha_gateway - a run that adds, removes or reorders the volumes or exports of a deployed target,
+    or changes its service IPs, fails before it changes that target, as ``linstor-gateway create``
+    does. Before, the role pushed a promoter that named a volume LINSTOR did not have, which took
+    the target down while the run reported success, or one that took effect only at the next
+    failover, with reordered exports mounted on each other's volumes.
+  - >-
+    ha_gateway - adding a target formats only the targets that are not deployed yet. Before, the
+    role ran ``mkfs`` against the volumes of every deployed target of the same protocol, which
+    failed the run when one was active on a node other than its first.
+  - >-
+    file_info - a LINSTOR API error other than a missing file fails the task. Before, the module
+    reported ``exists: false`` for any error.

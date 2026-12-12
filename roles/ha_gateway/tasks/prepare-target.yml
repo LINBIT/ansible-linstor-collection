@@ -9,8 +9,7 @@
     _gw_autoplace: []
     _gw_placements: []
     _gw_rg_check: { results: [] }
-    _gw_manual_place: { changed: false, results: [] }
-    _gw_spawn_auto: { changed: false, results: [] }
+    _gw_deployed: { results: [] }
     _gw_query: { results: [] }
     _gw_resolved: []
     _gw_satellites: []
@@ -39,6 +38,56 @@
 - name: "Validate target definitions - {{ _protocol }}"
   ansible.builtin.include_tasks: validate-target.yml
   when: _gw_present | length > 0
+
+# --- Deployed targets ---
+
+- name: "Query deployed promoter configs - {{ _protocol }}"
+  linbit.linstor.file_info:
+    path: "/etc/drbd-reactor.d/linstor-gateway-{{ _toml_prefix }}-{{ _target.resource }}.toml"
+  loop: "{{ _gw_present }}"
+  loop_control:
+    loop_var: _target
+    label: "{{ _target.resource }}"
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  run_once: true  # noqa: run-once[task]
+  register: _gw_deployed
+
+- name: "Fail if a deployed target changed its volumes or service IPs - {{ _protocol }}"
+  ansible.builtin.assert:
+    that: _deployed_layout == _wanted_layout
+    fail_msg: >-
+      Target {{ _target.name }} is already deployed with different volumes, exports or service IPs.
+      ha_gateway does not change a deployed target. Put its definition back, or change the target
+      with the linstor-gateway CLI.
+      Deployed: {{ _deployed_layout | join(', ') }}.
+      Wanted: {{ _wanted_layout | join(', ') }}.
+    quiet: true
+  vars:
+    _target: "{{ _deployed._target }}"
+    _tmpl: >-
+      {{ 'promoter-nfs-ganesha.toml.j2'
+         if _toml_prefix == 'nfs'
+            and _target.implementation | default(ha_gateway_nfs_implementation) == 'ganesha'
+         else _toml_template }}
+    _layout_regex: 'nfs_ip=[^ "]+|(?:cidr_netmask=[^ "]+ )?ip=[^ "]+|addr=[^ "]+|/dev/drbd/by-res/[^ "]+(?: directory=[^ "]+)?'
+    # linstor-gateway writes the export of path / without the trailing slash
+    _deployed_layout: >-
+      {{ _deployed.content | regex_findall(_layout_regex) | map('regex_replace', '/$', '') | unique | sort }}
+    _wanted_layout: >-
+      {{ lookup('ansible.builtin.template', _tmpl) | regex_findall(_layout_regex)
+         | map('regex_replace', '/$', '') | unique | sort }}
+  loop: "{{ _gw_deployed.results | selectattr('exists') | list }}"
+  loop_control:
+    loop_var: _deployed
+    label: "{{ _deployed._target.resource }}"
+  run_once: true  # noqa: run-once[task]
+
+- name: "List targets not deployed yet - {{ _protocol }}"
+  ansible.builtin.set_fact:
+    _gw_new: "{{ _gw_deployed.results | rejectattr('exists') | map(attribute='_target.resource') | list }}"
+  run_once: true  # noqa: run-once[task]
 
 # --- Validate custom resource groups ---
 
@@ -113,7 +162,6 @@
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
   run_once: true  # noqa: run-once[task]
-  register: _gw_manual_place
 
 # --- Autoplace targets ---
 
@@ -158,7 +206,6 @@
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
   run_once: true  # noqa: run-once[task]
-  register: _gw_spawn_auto
 
 # --- Discover placement and build resolved targets ---
 
@@ -220,10 +267,7 @@
 - name: "Wait for DRBD devices - {{ _protocol }}"
   ansible.builtin.wait_for:
     path: "/dev/drbd/by-res/{{ _target.resource }}/0"
-  when: >-
-    _gw_manual_place is changed
-    or _gw_spawn_auto is changed
-  loop: "{{ _gw_resolved | default([]) }}"
+  loop: "{{ _gw_resolved | default([]) | selectattr('resource', 'in', _gw_new) | list }}"
   loop_control:
     loop_var: _target
     label: "{{ _target.resource }}"
@@ -235,10 +279,7 @@
     fstype: "{{ _target.fstype | default(ha_gateway_fstype) }}"
     dev: "/dev/drbd/by-res/{{ _target.resource }}/0"
     opts: "{{ _ha_gw_mkfs_opts | default('') }}"
-  when: >-
-    _gw_manual_place is changed
-    or _gw_spawn_auto is changed
-  loop: "{{ _gw_resolved | default([]) }}"
+  loop: "{{ _gw_resolved | default([]) | selectattr('resource', 'in', _gw_new) | list }}"
   loop_control:
     loop_var: _target
     label: "{{ _target.resource }}"
@@ -250,16 +291,22 @@
     fstype: "{{ _export.1.fstype | default(_export.0.fstype | default(ha_gateway_fstype)) }}"
     dev: "/dev/drbd/by-res/{{ _export.0.resource }}/{{ _export.0.exports.index(_export.1) + 1 }}"
     opts: "{{ _ha_gw_mkfs_opts | default('') }}"
-  when: >-
-    _gw_manual_place is changed
-    or _gw_spawn_auto is changed
-  loop: "{{ _gw_resolved | default([]) | subelements('exports') if _sizes_key == 'exports' else [] }}"
+  loop: >-
+    {{ _gw_resolved | default([]) | selectattr('resource', 'in', _gw_new) | subelements('exports')
+       if _sizes_key == 'exports' else [] }}
   loop_control:
     loop_var: _export
     label: "{{ _export.0.resource }}:{{ _export.1.path | default('/') }}"
   delegate_to: "{{ _export.0.nodes[0] }}"
   run_once: true  # noqa: run-once[task]
 
+- name: "Run satellite pre-flight checks - {{ _protocol }}"
+  ansible.builtin.include_tasks: deploy-target.yml
+  when:
+    - _gw_present | length > 0
+    - inventory_hostname in (_gw_satellites | default([]))
+
+# Last before the push: with auto-promote off, a rerun after a failed pre-flight could not format the new target
 - name: "Set DRBD resource options - {{ _protocol }}"
   linbit.linstor.resource_definition:
     name: "{{ _target.resource }}"
@@ -273,12 +320,6 @@
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
   run_once: true  # noqa: run-once[task]
-
-- name: "Run satellite pre-flight checks - {{ _protocol }}"
-  ansible.builtin.include_tasks: deploy-target.yml
-  when:
-    - _gw_present | length > 0
-    - inventory_hostname in (_gw_satellites | default([]))
 
 - name: "Push promoter config as LINSTOR external file - {{ _protocol }}"
   linbit.linstor.file:
