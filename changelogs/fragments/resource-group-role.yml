@@ -9,3 +9,6 @@ minor_changes:
     on a resource group, as ``true`` for the defaults of the platform, a list of keys such as
     ``[system, image]``, or a dict that maps keys to names or to a name and platform options.
     The role does not use the key, and the integration roles read it from the inventory.
+    When an entry turns DRBD TLS on with ``drbd_options: { net: { tls: "yes" } }``, the role runs
+    ``linbit.drbd.ktls_init`` on each satellite in the play before it creates the resource groups,
+    so ``cluster_init`` also sets up DRBD TLS.

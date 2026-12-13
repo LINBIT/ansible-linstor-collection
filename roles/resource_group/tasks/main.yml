@@ -10,6 +10,13 @@
     label: "{{ item.name | default('unnamed') }}"
   run_once: true  # noqa: run-once[task]
 
+- name: Set up DRBD TLS on the satellites
+  ansible.builtin.include_role:
+    name: linbit.drbd.ktls_init
+  when:
+    - _resource_group_tls | bool
+    - inventory_hostname in groups.get('linstor_satellites', [])
+
 - name: Query existing LINSTOR resource groups
   linbit.linstor.resource_group_info:
   when: _resource_group_entries | length > 0

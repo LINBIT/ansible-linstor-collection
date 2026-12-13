@@ -89,6 +89,7 @@ Override to a cluster node (for example `{{ groups['linstor_controllers'][0] }}`
 ## Dependencies
 
 No hard role dependencies.
+When a resource group turns DRBD TLS on, the role includes `linbit.drbd.ktls_init`, see [DRBD replication with TLS](#drbd-replication-with-tls).
 
 ## Example playbook
 
@@ -171,6 +172,81 @@ all:
         place_count: 2
         layer_list: [DRBD, LUKS, STORAGE]
 ```
+
+## DRBD replication with TLS
+
+DRBD can encrypt replication traffic with TLS once the `linbit.drbd.ktls_init` role has prepared the satellites.
+TLS needs DRBD 9.2.6 or newer.
+Refer to the [`ktls_init` README](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/ktls_init) for details.
+
+> [!WARNING]
+> TLS encrypts all DRBD network traffic, including replication writes, resyncs and the reads and writes of diskless clients.
+> This costs CPU time, lowers throughput and reduces IOPS.
+> Enable it only when necessary.
+> You can turn it on and off to measure the effect on your workloads.
+
+> [!IMPORTANT]
+> Set `tls` on a resource group for all of its resources, or on a resource definition for one resource.
+> Never set it on the resource of a single node with `linstor resource set-property`: only that node writes `tls yes` to its DRBD configuration, and its connections to the other nodes fail.
+
+### Automatic setup from the inventory
+
+Set `tls: "yes"` in the `net` DRBD options of a `linstor_resource_groups` entry.
+When an entry turns TLS on, the role runs `linbit.drbd.ktls_init` on each satellite in the play, diskless satellites included, before it creates the resource groups.
+Run the role in a play that includes the satellites.
+`cluster_init` does, so the same entry also sets up TLS in a new cluster.
+Set the `ktls_init` variables, such as the paths to certificates from your own CA, in the inventory.
+
+```yaml
+all:
+  vars:
+    linstor_resource_groups:
+      - name: rg-tls
+        storage_pool: sp-lvm-thin
+        place_count: 2
+        drbd_options:
+          net:
+            tls: "yes"
+```
+
+Quote `"yes"`, because LINSTOR accepts only `yes` or `no`, and YAML reads an unquoted `yes` as a boolean.
+
+### Manual setup
+
+Prepare the satellites yourself for an existing cluster, for a resource group that the inventory does not manage, or to try encryption on one resource group:
+
+```yaml
+- name: Prepare the satellites for DRBD TLS
+  hosts: linstor_satellites
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Set up DRBD TLS
+      ansible.builtin.import_role:
+        name: linbit.drbd.ktls_init
+```
+
+Next, turn TLS on for a resource group:
+
+```sh
+linstor resource-group drbd-options --tls yes rg-tls
+```
+
+The `linbit.linstor.resource_group` module sets the same option:
+
+```yaml
+- name: Turn on DRBD TLS for a resource group
+  linbit.linstor.resource_group:
+    name: rg-tls
+    drbd_options:
+      net:
+        tls: "yes"
+  delegate_to: localhost
+  run_once: true  # noqa: run-once[task]
+```
+
+Only a `linstor_resource_groups` entry triggers the automatic setup.
+TLS that you turn on any other way, such as by hand or controller-wide, needs the manual setup.
 
 ## License
 

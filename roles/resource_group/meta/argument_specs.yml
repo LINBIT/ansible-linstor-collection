@@ -13,6 +13,11 @@ argument_specs:
         Resource groups are cluster-wide objects, so the role runs its API calls once per play, from
         O(linstor_api_delegate).
       - >-
+        When an entry of O(linstor_resource_groups) turns DRBD TLS on with C(tls) in the C(net) key
+        of C(drbd_options), the role first runs the C(linbit.drbd.ktls_init) role on each satellite
+        in the play, diskless satellites included, then creates the resource groups. Run the role
+        in a play that includes the satellites, as C(linbit.linstor.cluster_init) does.
+      - >-
         The role is for bootstrapping a cluster and creates only. Change or remove resource groups
         later with the M(linbit.linstor.resource_group) and M(linbit.linstor.volume_group) modules or
         the C(linstor) CLI.

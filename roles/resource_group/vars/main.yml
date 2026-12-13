@@ -9,3 +9,15 @@ _resource_group_volume_groups: >-
     {%- endfor -%}
   {%- endfor -%}
   {{ result }}
+_resource_group_tls: >-
+  {%- set ns = namespace(tls=false) -%}
+  {%- for rg in _resource_group_entries -%}
+    {%- set _properties = rg.properties | default({}, true) -%}
+    {%- set ns.tls = ns.tls or (_properties['DrbdOptions/Net/tls'] | default(false, true) | bool) -%}
+    {%- for category, options in (rg.drbd_options | default({}, true)).items() -%}
+      {%- if category | lower == 'net' and options -%}
+        {%- set ns.tls = ns.tls or (options.tls | default(false, true) | bool) -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.tls }}
