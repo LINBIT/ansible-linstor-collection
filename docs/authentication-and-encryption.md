@@ -22,9 +22,7 @@ Set the variables in the inventory, so that every play against the cluster reads
 
 Token authentication together with mTLS is not a supported combination: with `linstor_ssl` and `linstor_ssl_mtls` both true, the `auth_init` role does not turn on token authentication.
 
-> [!TIP]
-> For encrypting DRBD&reg; replication traffic between nodes, see [kTLS](https://linbit.com/drbd-user-guide/drbd-guide-9_0-en/#s-tcp_ip-tls).
-> For encryption at rest, see [LUKS layers](https://linbit.com/drbd-user-guide/linstor-guide-1_0-en/#s-linstor-encrypted-volumes).
+Replication traffic and the data on the backing disks need encryption of their own, which the [last two sections](#encrypting-data-at-rest-with-luks) describe.
 
 ## Token authentication
 
@@ -46,3 +44,79 @@ The [`ssl-mtls.yaml`](../playbooks/examples/inventories/ssl-mtls.yaml) example c
 
 The `ssl_init` role keeps the CA key on the control node, in `ssl_init_local_dir`.
 When you deploy more than one SSL cluster from one control node, give each cluster its own `ssl_init_local_dir`, as `ssl-mtls.yaml` does.
+
+## Encrypting data at rest with LUKS
+
+To encrypt every replica on its node, put the LUKS layer between DRBD&reg; and the storage in a resource group's layer list, and set a LINSTOR master passphrase:
+
+```yaml
+linstor_master_passphrase: "{{ vault_linstor_master_passphrase }}"
+linstor_resource_groups:
+  - name: rg-2-replica-luks
+    storage_pool: sp-lvm-thin
+    place_count: 2
+    layer_list: [DRBD, LUKS, STORAGE]
+```
+
+The [`controller_install`](../roles/controller_install/README.md) role writes the passphrase to every controller.
+The controller creates the master passphrase on a new cluster and unlocks it on every start, so resources from the group come up after a restart or an HA failover without anyone entering the passphrase.
+Keep the passphrase in Ansible Vault.
+The [`luks-encrypted.yaml`](../playbooks/examples/inventories/luks-encrypted.yaml) example cluster uses this setup, and the LINSTOR User Guide covers [encrypted volumes](https://linbit.com/drbd-user-guide/linstor-guide-1_0-en/#s-linstor-encrypted-volumes) in detail.
+
+## Encrypting DRBD replication traffic with TLS
+
+DRBD 9.2.6 and later can encrypt all DRBD network traffic with TLS in the kernel (kTLS).
+DRBD passes the handshake of each connection to `tlshd`, from the `ktls-utils` package, which authenticates the peers with certificates.
+The [`linbit.drbd.ktls_init`](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/ktls_init) role prepares the nodes: it loads the `tls` kernel module, installs `ktls-utils`, creates the node certificates from a CA of its own or copies yours, and configures and starts `tlshd`.
+
+> [!WARNING]
+> TLS encrypts all DRBD network traffic, including replication writes, resyncs and the reads and writes of diskless clients.
+> This costs CPU time, lowers throughput and reduces IOPS.
+> Enable it only when necessary.
+> Toggling TLS on an existing resource currently requires a manual reconnect of all its connections: run `drbdadm disconnect <resource>` on every node that holds the resource, then `linstor node reconnect` for those nodes.
+
+> [!IMPORTANT]
+> Set `tls` on a resource group for all of its resources, or on a resource definition for one resource.
+> Never set it on the resource of a single node with `linstor resource set-property`: only that node writes `tls yes` to its DRBD configuration, and its connections to the other nodes fail.
+
+DRBD cannot combine TLS with [TCP load balancing](https://linbit.com/drbd-user-guide/drbd-guide-9_0-en/#s-tcp_ip-tls) on the same resource.
+
+### Turning TLS on from the inventory
+
+Set `tls: "yes"` in the `net` DRBD options of a `linstor_resource_groups` entry:
+
+```yaml
+linstor_resource_groups:
+  - name: rg-2-replica-tls
+    storage_pool: sp-lvm-thin
+    place_count: 2
+    drbd_options:
+      net:
+        tls: "yes"
+```
+
+The `resource_group` role, and so `cluster_init`, runs `ktls_init` on each satellite in the play before it creates the resource groups.
+LINSTOR stores the option as the `DrbdOptions/Net/tls` property of the resource group.
+
+### Turning TLS on in an existing cluster
+
+1. Run `linbit.drbd.ktls_init` on every satellite, diskless satellites included.
+1. Turn TLS on for a resource group:
+
+   ```bash
+   linstor resource-group drbd-options --tls yes rg-2-replica-tls
+   ```
+
+The [`resource_group` README](../roles/resource_group/README.md#drbd-replication-with-tls) has a play for the first step and the module form of the second.
+
+### Checking the connections
+
+Spawn a resource from the group, and check on a node that holds it that its connections use TLS:
+
+```bash
+drbdsetup show <resource> | grep tls
+ss -tie | grep tcp-ulp-tls
+```
+
+`drbdsetup show` lists `tls yes` on every connection, and `ss` shows the TLS version and cipher on the replication addresses.
+With `ktls_init_debug: true`, the `tlshd` log names each successful handshake (`journalctl -u tlshd`).
