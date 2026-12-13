@@ -144,14 +144,15 @@ options:
     version_added: "0.9.11"
   properties:
     description:
-      - Dictionary of LINSTOR properties to set on the resource.
+      - Dictionary of LINSTOR properties to set on the resource definition, so they apply to
+        the resource on every node.
       - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
         C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
         Outside C(Aux/), C(yes) matches C(true) and C(no) matches C(false) when comparing.
     type: dict
     default: {}
   delete_properties:
-    description: List of property keys to remove from the resource.
+    description: List of property keys to remove from the resource definition.
     type: list
     elements: str
     default: []
@@ -404,7 +405,7 @@ nodes:
   type: list
   returned: success
 properties:
-  description: Resource properties after the operation.
+  description: Resource definition properties after the operation.
   type: dict
   returned: success
 '''
