@@ -194,9 +194,14 @@ LINSTOR modules resolve the controller URI in this order (first match wins), sim
 
 1. `controllers` module parameter (overrides everything else)
 2. `LS_CONTROLLERS` environment variable (covered above)
-3. `~/.config/linstor/linstor-client.conf` (per-user; the [`ssl_init`](roles/ssl_init/README.md) role writes this on the control node)
-4. `/etc/linstor/linstor-client.conf` (system-wide; only consulted when the per-user file is absent)
-5. Default: `linstor://localhost`
+3. The client configuration file in `linstor_client_config_file`, which the collection passes to every module that runs on the control node
+4. `~/.config/linstor/linstor-client.conf` (per user, and the default of `linstor_client_config_file`)
+5. `/etc/linstor/linstor-client.conf` (system-wide; only consulted when no per-user file exists)
+6. Default: `linstor://localhost`
+
+On the control node, the `client_install` role writes `linstor_client_config_file` with the controller list, and the `ssl_init`, `auth_init` and `ha_database` roles add the SSL settings, the token and the controllers after an HA conversion.
+With `linstor_api_delegate` set to a cluster node, nothing is written on the control node, and the modules read root's client configuration on the delegate.
+The [`client_install` README](roles/client_install/README.md#control-node-configuration) covers both cases.
 
 ## Using LINSTOR modules
 
