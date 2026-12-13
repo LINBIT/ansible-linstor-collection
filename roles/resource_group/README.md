@@ -209,8 +209,6 @@ all:
             tls: "yes"
 ```
 
-Quote `"yes"`, because LINSTOR accepts only `yes` or `no`, and YAML reads an unquoted `yes` as a boolean.
-
 ### Manual setup
 
 Prepare the satellites yourself for an existing cluster, for a resource group that the inventory does not manage, or to try encryption on one resource group:

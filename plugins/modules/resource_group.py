@@ -95,6 +95,7 @@ options:
       - Nested dictionary of DRBD options organized by category.
       - Categories are C(resource), C(net), C(disk), C(peer_device).
       - Values are mapped to C(DrbdOptions/<Category>/<key>) properties.
+      - Boolean values become C(yes) or C(no), the values DRBD on/off options take.
     type: dict
     default: {}
 extends_documentation_fragment:
@@ -315,6 +316,9 @@ def flatten_drbd_options(drbd_options):
         if options:
             for key, value in options.items():
                 prop_key = 'DrbdOptions/%s/%s' % (category_key, key)
+                # LINSTOR accepts only yes and no for DRBD on/off options
+                if isinstance(value, bool):
+                    value = 'yes' if value else 'no'
                 flat[prop_key] = str(value)
     return flat
 

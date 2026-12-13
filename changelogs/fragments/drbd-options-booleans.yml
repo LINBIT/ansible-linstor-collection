@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    resource_group, resource_definition - a boolean value in ``drbd_options``, such as an unquoted
+    ``tls: yes``, now becomes ``yes`` or ``no`` instead of ``True`` or ``False``, which LINSTOR
+    rejected for DRBD on/off options.
