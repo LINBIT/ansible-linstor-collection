@@ -8,7 +8,7 @@ Configure SSL/TLS for LINSTOR REST API and satellite connections.
 > LINSTOR 1.34.0 and later enable it with a single command, which requires a token for every REST API request and turns on HTTPS with a self-signed certificate.
 > This role stays supported for what token authentication does not cover: certificates from a private CA that strict TLS clients verify, and SSL between the controller and the satellites.
 > With this role, REST API clients authenticate with a token or with a client certificate (mTLS).
-> Through `cluster_init`, `linstor_ssl: true` keeps token authentication, and `linstor_ssl_mtls: true` as well replaces it with mTLS, so `auth_init` skips itself.
+> Through `cluster_init`, `linstor_ssl: true` keeps token authentication, and `linstor_ssl_mtls: true` as well replaces it with mTLS, so `auth_init` leaves token authentication off.
 > With [externally-provided certificates](#using-externally-provided-certificates), which mTLS does not support, keep token authentication.
 > The [Authentication and encryption](../../docs/authentication-and-encryption.md) page compares every supported combination.
 
@@ -17,7 +17,7 @@ REST API HTTPS (controller serves HTTPS on port 3371) and satellite SSL (control
 An optional third feature, REST API mTLS, adds client certificate authentication on top of HTTPS.
 REST API mTLS is off by default, and `linstor_ssl_mtls: true` in the inventory turns it on.
 
-On clusters running LINSTOR 1.34.0 or later, token authentication from the `auth_init` role is the default way to control REST API access.
+On clusters running LINSTOR 1.34.0 or later, token authentication from the `auth_init` role is the default way to secure REST API access.
 REST API mTLS is the alternative for clusters that use this role.
 
 The role generates a private CA, signs per-node certificates with Subject Alternative Names (SANs), converts them to Java keystores for LINSTOR's Java components, and installs the CA certificate into the operating system trust store.

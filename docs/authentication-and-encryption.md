@@ -20,7 +20,7 @@ Set the variables in the inventory, so that every play against the cluster reads
 > As a result, few clusters used SSL or mTLS, and many clusters deployed before LINSTOR 1.34.0 run without SSL or authentication options.
 > The `auth_init` and `ssl_init` roles can be used standalone to convert existing clusters to SSL and authentication.
 
-Token authentication together with mTLS is not a supported combination: with `linstor_ssl` and `linstor_ssl_mtls` both true, the `auth_init` role skips itself.
+Token authentication together with mTLS is not a supported combination: with `linstor_ssl` and `linstor_ssl_mtls` both true, the `auth_init` role does not turn on token authentication.
 
 > [!TIP]
 > For encrypting DRBD&reg; replication traffic between nodes, see [kTLS](https://linbit.com/drbd-user-guide/drbd-guide-9_0-en/#s-tcp_ip-tls).
@@ -40,7 +40,7 @@ This is the only combination that works with [certificates from your own CA](../
 
 ## SSL with mTLS
 
-With `linstor_ssl_mtls: true` as well, the controller accepts REST API requests only from clients with a certificate that the cluster CA signed, and the `auth_init` role skips itself.
+With `linstor_ssl_mtls: true` as well, the controller accepts REST API requests only from clients with a certificate that the cluster CA signed, and the `auth_init` role leaves token authentication off.
 The `ssl_init` role signs a client certificate and adds it to the LINSTOR client configuration on the nodes and the control node.
 The [`ssl-mtls.yaml`](../playbooks/examples/inventories/ssl-mtls.yaml) example cluster uses this combination.
 

@@ -14,10 +14,10 @@ Re-running is a no-op, and because LINSTOR reveals the user token only once, the
 
 ## Relationship to ssl_init
 
-Token authentication is the default way to control REST API access.
+Token authentication is the default way to secure REST API access.
 On clusters that use `ssl_init`, client certificates (mTLS) are the alternative, and the `ssl_init` role does not enable mTLS by default.
 The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists the supported combinations.
-When `linstor_ssl` and `linstor_ssl_mtls` are both true, this role skips itself, because client certificates already authenticate REST API clients.
+When `linstor_ssl` and `linstor_ssl_mtls` are both true, this role does not turn on token authentication, because client certificates already authenticate REST API clients.
 HTTPS enablement secures the client-to-controller REST API channel only.
 
 Use `ssl_init` for:

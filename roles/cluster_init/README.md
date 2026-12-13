@@ -37,7 +37,7 @@ The following inventory groups are used:
 | `cluster_init_deploy_resource_groups` | `true` | Create resource groups from the `linstor_resource_groups` inventory variable |
 | `cluster_init_ha_database` | `true` | Convert LINSTOR database to HA. Auto-skips unless at least 2 combined controller+satellite nodes and at least 3 total satellites exist |
 | `linstor_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL). The roles `cluster_init` runs and the `controller_env` lookup read the same variable |
-| `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role skips itself |
+| `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role leaves token authentication off |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |
 
 The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists the supported combinations of `linstor_ssl`, `linstor_ssl_mtls`, and `cluster_init_token_auth`.

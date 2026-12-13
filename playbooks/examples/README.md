@@ -51,7 +51,7 @@ Then, set `cluster_init_repo_access` in `deploy_linstor.yml` to where the nodes 
 - `none`: your own repositories, for example with packages that you build from the LINBIT source code. The roles skip the repository setup and install the same package names from the repositories that the nodes already have.
 
 Token authentication is on by default with LINSTOR 1.34.0 and later: the [`auth_init`](../../roles/auth_init/README.md) role requires a token for the LINSTOR REST API and turns on HTTPS with a self-signed certificate.
-To authenticate REST API clients with certificates (mTLS) instead, set `linstor_ssl: true` and `linstor_ssl_mtls: true`, as `ssl-mtls.yaml` does, and `auth_init` skips itself.
+To authenticate REST API clients with certificates (mTLS) instead, set `linstor_ssl: true` and `linstor_ssl_mtls: true`, as `ssl-mtls.yaml` does, and `auth_init` leaves token authentication off.
 The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists every supported combination.
 The [`cluster_init`](../../roles/cluster_init/README.md) README lists the other variables.
 

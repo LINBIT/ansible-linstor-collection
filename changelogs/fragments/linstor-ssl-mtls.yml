@@ -6,6 +6,6 @@ minor_changes:
     ``cluster_init_ssl_mtls``, and ``ssl_init`` reads it as the default of
     ``ssl_init_https_mtls``.
   - >-
-    auth_init - skips itself when ``linstor_ssl`` and ``linstor_ssl_mtls`` are both true, since
-    client certificates already authenticate REST API clients, so ``cluster_init`` no longer
-    needs ``cluster_init_token_auth: false`` for mTLS.
+    auth_init - does not turn on token authentication when ``linstor_ssl`` and
+    ``linstor_ssl_mtls`` are both true, since client certificates already authenticate REST API
+    clients, so ``cluster_init`` no longer needs ``cluster_init_token_auth: false`` for mTLS.
