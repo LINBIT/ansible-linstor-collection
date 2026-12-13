@@ -22,24 +22,39 @@
   register: _auth_init_result
   no_log: "{{ auth_init_no_log | bool }}"
 
+- name: Read the saved client config on the LINSTOR API delegate
+  ansible.builtin.slurp:
+    src: /root/.config/linstor/linstor-client.conf
+  when:
+    - _auth_init_result.initialized | default(false)
+    - not (_auth_init_result.token | default('', true))
+    - linstor_api_delegate != 'localhost'
+  delegate_to: "{{ linstor_api_delegate }}"
+  run_once: true  # noqa: run-once[task]
+  register: _auth_init_delegate_config
+  failed_when: false
+  no_log: "{{ auth_init_no_log | bool }}"
+
 - name: Resolve effective auth token
   ansible.builtin.set_fact:
     _auth_init_token: >-
       {{ '' if not (_auth_init_result.initialized | default(false))
-         else (_auth_init_result.token | default('', true)
-               or lookup('ansible.builtin.ini', 'auth-token',
-                         section='global',
-                         file=linstor_client_config_file,
-                         default='', errors='ignore')
-               or '') }}
+         else (_auth_init_result.token | default('', true) or _auth_init_saved_token or '') }}
+  vars:
+    _auth_init_saved_token: >-
+      {{ lookup('ansible.builtin.ini', 'auth-token', section='global',
+                file=linstor_client_config_file, default='', errors='ignore')
+         if linstor_api_delegate == 'localhost'
+         else (_auth_init_delegate_config.content | default('') | b64decode | community.general.from_ini)
+              .get('global', {}).get('auth-token', '') }}
   no_log: "{{ auth_init_no_log | bool }}"
 
 - name: Warn when token authentication is enabled but no token is available
   ansible.builtin.debug:
     msg: >-
       WARNING: token authentication is enabled on this cluster but no auth
-      token is available on this control node. Subsequent LINSTOR tasks will
-      fail to authenticate. Recover by reading a satellite's
+      token is available on the LINSTOR API delegate. Subsequent LINSTOR
+      tasks will fail to authenticate. Recover by reading a satellite's
       /var/lib/linstor.d/auth.json token to create a new user token, or stop
       the controller and run 'linstor-config disable-token-auth'.
   when:

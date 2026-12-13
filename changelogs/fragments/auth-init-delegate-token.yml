@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    auth_init - with ``linstor_api_delegate`` set to a controller, a rerun now reuses the token saved
+    in ``/root/.config/linstor/linstor-client.conf`` on that controller. It read the control node's
+    ``linstor_client_config_file`` before, so every rerun warned that no auth token was available,
+    and a token of another cluster in that file was written to every controller, where the
+    ``linstor`` CLI and later LINSTOR tasks then failed with HTTP 401.

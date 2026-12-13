@@ -88,13 +88,14 @@ Token reading is handled once at the collection's base level (`module_utils`), m
 Every module inherits this, so no module or role needs token-specific code.
 
 On re-runs the module detects authentication is already enabled, skips the init call, and returns no token, so the role reuses the token already saved in the control node config.
+With a `linstor_api_delegate` other than `localhost`, it reuses the token in `/root/.config/linstor/linstor-client.conf` on the delegate instead, so name a controller there.
 This keeps re-runs idempotent and the saved configs stable.
 
 ## Recovering from a lockout
 
 Because the user token is shown only once, losing it while authentication is enabled locks you out of the API (every request returns HTTP 401).
 This can happen if the saved client configs are deleted, or if initialization enabled authentication but did not save the token.
-The role detects this state on a later run (authentication enabled, but no token available on the control node) and prints a warning with the two recovery paths below.
+The role detects this state on a later run (authentication enabled, but no token available on the control node, or on the `linstor_api_delegate` controller) and prints a warning with the two recovery paths below.
 
 Recovery requires root (or equivalent) access to a node, and does not need the lost token:
 
