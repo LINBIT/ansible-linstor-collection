@@ -43,18 +43,20 @@ argument_specs:
         description:
           - Convert LINSTOR database to HA.
           - Auto-skips unless 2+ combined nodes and 3+ satellites exist.
-      cluster_init_ssl:
+      linstor_ssl:
         type: bool
         default: false
         description:
           - Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL).
           - Includes the C(linbit.linstor.ssl_init) role.
+          - The C(client_install), C(auth_init) and C(gateway_install) roles and the
+            C(linbit.linstor.controller_env) lookup read the same variable.
       cluster_init_ssl_mtls:
         type: bool
         default: false
         description:
           - Restrict REST API to clients with a valid certificate.
-          - Requires O(cluster_init_ssl) to be true.
+          - Requires O(linstor_ssl) to be true.
           - Set O(cluster_init_token_auth) to false to use mTLS instead of token authentication.
       cluster_init_token_auth:
         type: bool

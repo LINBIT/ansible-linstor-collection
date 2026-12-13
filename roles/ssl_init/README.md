@@ -143,7 +143,7 @@ mTLS client certificate authentication (`ssl_init_https_mtls`) is not supported 
       ansible.builtin.import_role:
         name: linbit.linstor.cluster_init
       vars:
-        cluster_init_ssl: true
+        linstor_ssl: true
         ssl_init_generate_certs: false
         ssl_init_keystore_password: "{{ vault_ssl_keystore_password }}"
         ssl_init_truststore_password: "{{ vault_ssl_truststore_password }}"
@@ -173,7 +173,7 @@ Enable SSL through `cluster_init` (encrypts both REST API and satellite connecti
       ansible.builtin.import_role:
         name: linbit.linstor.cluster_init
       vars:
-        cluster_init_ssl: true
+        linstor_ssl: true
 ```
 
 Use the role standalone (after controller and satellite are installed):

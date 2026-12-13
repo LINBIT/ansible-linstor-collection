@@ -42,8 +42,6 @@ all:
     # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
     linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
 
-    cluster_init_ssl: true
-    # Keep linstor+ssl:// and the CA in the LINSTOR client configs on reruns
     linstor_ssl: true
     cluster_init_ssl_mtls: true
     cluster_init_token_auth: false

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    cluster_init - ``linstor_ssl`` replaces ``cluster_init_ssl`` as the switch that runs
+    ``ssl_init``, so the client configs, the controller URIs and LINSTOR Gateway read the same
+    variable. With ``cluster_init_ssl: true`` alone, reruns reported changes, and with token
+    authentication ``auth_init`` removed ``linstor+ssl://`` and the CA from the client configs.

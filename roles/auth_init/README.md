@@ -25,7 +25,7 @@ Use `ssl_init` for:
 - Providing CA-verifiable certificates for strict TLS clients.
 
 When running this role on an already SSL-enabled cluster, set `auth_init_no_https: true` so it adds token authentication only and keeps the existing certificate, rather than overwriting it with a self-signed one.
-The `cluster_init` role sets this automatically when `cluster_init_ssl` is enabled.
+The `cluster_init` role sets this automatically when `linstor_ssl` is enabled.
 
 ## Requirements
 

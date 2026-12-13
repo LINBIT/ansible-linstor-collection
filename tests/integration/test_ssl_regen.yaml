@@ -38,7 +38,6 @@
   become: true
   gather_facts: false
   vars:
-    cluster_init_ssl: true
     _local_dir: "{{ ssl_init_local_dir | default(lookup('env', 'HOME') ~ '/.config/linstor/ssl') }}/{{ inventory_hostname }}"
     _bogus_ip: "198.51.100.99"
 
@@ -210,7 +209,6 @@
   become: true
   gather_facts: false
   vars:
-    cluster_init_ssl: true
     _local_dir: "{{ ssl_init_local_dir | default(lookup('env', 'HOME') ~ '/.config/linstor/ssl') }}/{{ inventory_hostname }}"
 
   pre_tasks:

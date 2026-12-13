@@ -166,7 +166,11 @@ environment:
 
 ### Auto-discovered
 
-If your inventory uses the suggested [LINSTOR groups](#required-inventory-groups), the `linbit.linstor.controller_env` lookup auto-discovers controllers. For clusters initialized with SSL (see [`ssl_init`](roles/ssl_init/README.md)), set `linstor_ssl: true`:
+If your inventory uses the suggested [LINSTOR groups](#required-inventory-groups), the `linbit.linstor.controller_env` lookup auto-discovers controllers.
+
+`linstor_ssl: true` marks a cluster as SSL: `cluster_init` runs [`ssl_init`](roles/ssl_init/README.md) for it, and the `controller_env` lookup and the `client_install`, `auth_init` and `gateway_install` roles use the `linstor+ssl://` scheme and the cluster's CA.
+Set it in the inventory, so every play against the cluster reads it.
+A play that calls LINSTOR modules can also set it itself:
 
 ```yaml
 # Define at play, block, or task level

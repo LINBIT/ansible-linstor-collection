@@ -6,7 +6,7 @@ The role includes the following roles in order:
 1. `linbit.common.customer_repo` or `linbit.common.public_repo` (based on `cluster_init_repo_access`)
 2. `linbit.linstor.satellite_install` (on `linstor_satellites` nodes)
 3. `linbit.linstor.controller_install` (on `linstor_controllers` nodes)
-4. `linbit.linstor.ssl_init` (when `cluster_init_ssl: true`)
+4. `linbit.linstor.ssl_init` (when `linstor_ssl: true`)
 5. `linbit.linstor.cluster_membership` (register all nodes)
 6. `linbit.linstor.auth_init` (when `cluster_init_token_auth: true`)
 7. `linbit.linstor.gateway_install` (when `cluster_init_linstor_gateway: true`)
@@ -36,8 +36,8 @@ The following inventory groups are used:
 | `cluster_init_deploy_storage` | `true` | Create storage pools from `linstor_storage_pools` inventory variable. Auto-skips when no pool targets a host |
 | `cluster_init_deploy_resource_groups` | `true` | Create resource groups from the `linstor_resource_groups` inventory variable |
 | `cluster_init_ha_database` | `true` | Convert LINSTOR database to HA. Auto-skips unless at least 2 combined controller+satellite nodes and at least 3 total satellites exist |
-| `cluster_init_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL) |
-| `cluster_init_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `cluster_init_ssl: true` and `cluster_init_token_auth: false`) |
+| `linstor_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL). The roles `cluster_init` runs and the `controller_env` lookup read the same variable |
+| `cluster_init_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true` and `cluster_init_token_auth: false`) |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |
 
 When `cluster_init_deploy_storage` is enabled, the role includes `linbit.linstor.storage_pool` which reads the `linstor_storage_pools` inventory variable.
@@ -111,8 +111,7 @@ Full deployment with SSL/TLS encryption and client certificate authentication (m
       vars:
         cluster_init_deploy_storage: true
         cluster_init_ha_database: true      # cluster_init default
-        cluster_init_ssl: true
-        linstor_ssl: true                   # keeps SSL in the client configs on reruns
+        linstor_ssl: true
         cluster_init_ssl_mtls: true
         cluster_init_token_auth: false
         cluster_init_repo_access: customer  # cluster_init default
@@ -186,7 +185,7 @@ For everyday deployments, prefer `cluster_init`.
     cluster_init_ha_database: true       # cluster_init default
     cluster_init_linstor_gateway: false  # cluster_init default
     cluster_init_repo_access: customer   # cluster_init default
-    cluster_init_ssl: false              # cluster_init default
+    linstor_ssl: false                   # cluster_init default
     cluster_init_ssl_mtls: false         # cluster_init default
     cluster_init_token_auth: true        # cluster_init default
     # Inventory variable that controller_install reads itself, shown here for completeness
@@ -252,7 +251,7 @@ For everyday deployments, prefer `cluster_init`.
             - linstor_ssl
       vars:
         ssl_init_https_mtls: "{{ cluster_init_ssl_mtls }}"
-      when: cluster_init_ssl | bool
+      when: linstor_ssl | bool
 
     - name: Register LINSTOR cluster membership
       tags:
@@ -276,7 +275,7 @@ For everyday deployments, prefer `cluster_init`.
             - linstor
             - linstor_auth
       vars:
-        auth_init_no_https: "{{ cluster_init_ssl | bool }}"
+        auth_init_no_https: "{{ linstor_ssl | bool }}"
       when: cluster_init_token_auth | bool
 
     - name: Install LINSTOR Gateway

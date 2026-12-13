@@ -111,7 +111,7 @@
   vars:
     ssl_init_https_mtls: "{{ cluster_init_ssl_mtls }}"
   when:
-    - cluster_init_ssl | bool
+    - linstor_ssl | default(false) | bool
     - not _cluster_init_no_controller
 
 - name: Register LINSTOR cluster membership
@@ -138,7 +138,7 @@
         - linstor
         - linstor_auth
   vars:
-    auth_init_no_https: "{{ cluster_init_ssl | bool }}"
+    auth_init_no_https: "{{ linstor_ssl | default(false) | bool }}"
   when:
     - cluster_init_token_auth | bool
     - not _cluster_init_no_controller
