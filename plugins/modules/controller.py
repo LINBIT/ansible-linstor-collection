@@ -22,6 +22,7 @@ options:
       - Dictionary of LINSTOR properties to set on the controller.
       - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
         C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
+        Outside C(Aux/), C(yes) matches C(true) and C(no) matches C(false) when comparing.
     type: dict
     default: {}
   aux_properties:

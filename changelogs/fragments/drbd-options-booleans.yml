@@ -9,4 +9,7 @@ bugfixes:
     boolean properties as ``true`` or ``false``, so the module reported a change on every
     run. A boolean now becomes ``yes`` or ``no`` under ``DrbdOptions/Net/``,
     ``DrbdOptions/Disk/``, ``DrbdOptions/Resource/`` and ``DrbdOptions/PeerDevice/``, and
-    ``true`` or ``false`` under any other key except ``Aux/``.
+    ``true`` or ``false`` under any other key except ``Aux/``. The modules also treat ``yes``
+    and ``true``, and ``no`` and ``false``, as the same value when they compare existing
+    properties outside ``Aux/``, so a quoted ``"True"`` that LINSTOR stores as ``true`` no
+    longer reports a change on every run.

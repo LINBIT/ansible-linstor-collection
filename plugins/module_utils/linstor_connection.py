@@ -214,12 +214,29 @@ def linstor_prop_value(key, value):
     return str(value)
 
 
+def _prop_values_equal(key, current, desired):
+    """Return whether LINSTOR holds the desired value already.
+
+    LINSTOR can store a quoted boolean other than as written, such as True
+    as true, so outside Aux/ the words yes and true match, as do no and false.
+    """
+    current = str(current)
+    desired = str(desired)
+    if current == desired:
+        return True
+    if str(key).startswith('Aux/'):
+        return False
+    words = {current.lower(), desired.lower()}
+    return words <= {'yes', 'true'} or words <= {'no', 'false'}
+
+
 def compute_property_diff(current_props, desired_props, delete_props=None,
                           linstor_props=True):
     """Compare current and desired properties, return changes needed.
 
     With linstor_props false, as for key-value store entries, values are
-    compared and sent as plain strings.
+    compared and sent as plain strings, without the boolean equivalence of
+    _prop_values_equal.
 
     Returns:
         tuple: (props_to_set, props_to_delete) where props_to_set is a dict
@@ -233,7 +250,12 @@ def compute_property_diff(current_props, desired_props, delete_props=None,
         for key, value in desired_props.items():
             value = linstor_prop_value(key, value) if linstor_props else str(value)
             current_value = current_props.get(key)
-            if current_value is None or str(current_value) != value:
+            if current_value is None:
+                props_to_set[key] = value
+            elif linstor_props:
+                if not _prop_values_equal(key, current_value, value):
+                    props_to_set[key] = value
+            elif str(current_value) != value:
                 props_to_set[key] = value
 
     if delete_props:
