@@ -128,6 +128,12 @@ Most module tasks should use `run_once: true` or a single-host play. See [Using 
 | `controller_env` | Build a comma-joined `LS_CONTROLLERS` URI string from the `linstor_controllers` inventory group, reading `linstor_ssl` from the play context |
 | `group_addresses` | Return a list of LINSTOR addresses for all hosts in a given inventory group |
 
+## Authentication and encryption
+
+Token authentication is on by default.
+`linstor_ssl` and `linstor_ssl_mtls` in the inventory add SSL and client certificate authentication (mTLS).
+The [Authentication and encryption](docs/authentication-and-encryption.md) page lists the supported combinations and when to use each.
+
 ## LINSTOR controller connection
 
 LINSTOR modules need a valid [controller URI](https://linbit.com/drbd-user-guide/linstor-guide-1_0-en/#s-using_the_linstor_client). The URI is defined by setting the `LS_CONTROLLERS` environment variable. There are a few ways to define it, depending on your LINSTOR environment.
@@ -183,8 +189,6 @@ environment:
 vars:
   linstor_ssl: true  # Use linstor+ssl:// URI
 ```
-
-`linstor_ssl_mtls: true` in the inventory adds client certificate authentication (mTLS) for the REST API: `ssl_init` reads it as the default of `ssl_init_https_mtls`, and `auth_init` skips itself when `linstor_ssl` is also true.
 
 LINSTOR modules resolve the controller URI in this order (first match wins), similarly to the [LINSTOR client](https://linbit.com/drbd-user-guide/linstor-guide-1_0-en/#s-using_the_linstor_client):
 

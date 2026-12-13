@@ -10,6 +10,7 @@ Configure SSL/TLS for LINSTOR REST API and satellite connections.
 > With this role, REST API clients authenticate with a token or with a client certificate (mTLS).
 > Through `cluster_init`, `linstor_ssl: true` keeps token authentication, and `linstor_ssl_mtls: true` as well replaces it with mTLS, so `auth_init` skips itself.
 > With [externally-provided certificates](#using-externally-provided-certificates), which mTLS does not support, keep token authentication.
+> The [Authentication and encryption](../../docs/authentication-and-encryption.md) page compares every supported combination.
 
 This role automates the full certificate lifecycle and LINSTOR configuration for two independently toggleable features:
 REST API HTTPS (controller serves HTTPS on port 3371) and satellite SSL (controller-to-satellite mutual TLS on port 3367).

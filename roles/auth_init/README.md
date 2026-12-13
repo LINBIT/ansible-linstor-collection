@@ -14,9 +14,9 @@ Re-running is a no-op, and because LINSTOR reveals the user token only once, the
 
 ## Relationship to ssl_init
 
-Token authentication supersedes mutual TLS (mTLS) for controlling REST API access.
-Relying on mTLS to authenticate clients is no longer necessary.
-The `ssl_init` role does not enable mTLS by default.
+Token authentication is the default way to control REST API access.
+On clusters that use `ssl_init`, client certificates (mTLS) are the alternative, and the `ssl_init` role does not enable mTLS by default.
+The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists the supported combinations.
 When `linstor_ssl` and `linstor_ssl_mtls` are both true, this role skips itself, because client certificates already authenticate REST API clients.
 HTTPS enablement secures the client-to-controller REST API channel only.
 

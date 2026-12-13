@@ -52,6 +52,7 @@ Then, set `cluster_init_repo_access` in `deploy_linstor.yml` to where the nodes 
 
 Token authentication is on by default with LINSTOR 1.34.0 and later: the [`auth_init`](../../roles/auth_init/README.md) role requires a token for the LINSTOR REST API and turns on HTTPS with a self-signed certificate.
 To authenticate REST API clients with certificates (mTLS) instead, set `linstor_ssl: true` and `linstor_ssl_mtls: true`, as `ssl-mtls.yaml` does, and `auth_init` skips itself.
+The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists every supported combination.
 The [`cluster_init`](../../roles/cluster_init/README.md) README lists the other variables.
 
 Finally, run the playbook from that folder, for example for the LVM thin cluster:

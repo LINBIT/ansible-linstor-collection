@@ -9,6 +9,8 @@ The LINSTOR client keeps one configuration per user, so every cluster deployed f
 To deploy more than one cluster from the same control node, delegate the LINSTOR API calls to the first controller, as the examples do, or give each cluster its own folder.
 The [`client_install` README](roles/client_install/README.md#control-node-configuration) describes both options.
 
+For SSL, mTLS, or turning token authentication off, follow the supported combinations in [Authentication and encryption](docs/authentication-and-encryption.md).
+
 ## Design rules
 
 - For network checks, use the `linbit.common.in_network` and `linbit.linstor.linstor_addr` filters, not `ansible.utils`, which needs `netaddr` on the control node.

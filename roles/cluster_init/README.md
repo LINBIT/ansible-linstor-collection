@@ -40,6 +40,8 @@ The following inventory groups are used:
 | `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role skips itself |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |
 
+The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists the supported combinations of `linstor_ssl`, `linstor_ssl_mtls`, and `cluster_init_token_auth`.
+
 When `cluster_init_deploy_storage` is enabled, the role includes `linbit.linstor.storage_pool` which reads the `linstor_storage_pools` inventory variable.
 See the `storage_pool` role README for the full variable reference.
 
