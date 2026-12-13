@@ -6,11 +6,14 @@
 # linstor_controllers, linstor_satellites).
 # Run after deploying with cluster_init_token_auth=true against LINSTOR 1.34.0 or later:
 #   ansible-playbook ./test_auth_token.yaml
+# Works with and without linstor_api_delegate: the REST probe and the module
+# calls run from the delegate, and test 3 runs only when it is localhost.
 #
 # Tests:
 #   1. Satellite token file was distributed to every satellite
 #   2. REST API rejects unauthenticated requests (401)
-#   3. Control node linstor-client.conf carries an auth-token
+#   3. Control node linstor-client.conf carries an auth-token (localhost
+#      delegate only)
 #   4. LINSTOR controller module reaches the API with the saved token
 #   5. Token authentication is enabled in the controller properties
 #   6. A user token exists in the token list
@@ -54,9 +57,6 @@
   hosts: linstor_controllers[0]
   any_errors_fatal: true
   gather_facts: false
-  connection: local
-  vars:
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
 
   tasks:
     # =================================================================
@@ -70,6 +70,7 @@
         url: "https://{{ hostvars[item]['linstor_ip'] | default(hostvars[item]['ansible_host']) }}:3371/v1/nodes"
         validate_certs: false
         status_code: [401, -1]
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _unauth_probe
       failed_when: false
       loop: "{{ groups['linstor_controllers'] }}"
@@ -91,6 +92,8 @@
     - name: Read linstor-client.conf on control node
       ansible.builtin.slurp:
         src: "{{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }}"
+      when: linstor_api_delegate | default('localhost') == 'localhost'
+      delegate_to: localhost
       register: _client_conf
 
     - name: Assert linstor-client.conf carries an auth-token
@@ -101,12 +104,14 @@
           {{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }} has no auth-token entry.
           auth_init may not have saved the token to the control node config.
         quiet: true
+      when: linstor_api_delegate | default('localhost') == 'localhost'
 
     # =================================================================
     # Module connectivity: API reachable with the saved token
     # =================================================================
     - name: Read controller properties with the saved token
       linbit.linstor.controller_info:
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _ctrl_info
       environment:
         LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
@@ -125,6 +130,7 @@
     # =================================================================
     - name: List auth tokens
       linbit.linstor.auth_token_info:
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _tokens
       environment:
         LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"

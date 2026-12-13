@@ -5,11 +5,14 @@
 # linstor_controllers, linstor_satellites).
 # Run after deploying with linstor_ssl=true:
 #   ansible-playbook ./test_ssl.yaml -e linstor_ssl=true
+# Works with and without linstor_api_delegate: the port probes and the module
+# calls run from the delegate, and test 3 runs only when it is localhost.
 #
 # Tests:
 #   1. CA private key did not leak to managed nodes
 #   2. SSL ports are listening (3371 controller, 3367 satellites)
-#   3. Control node linstor-client.conf uses linstor+ssl://
+#   3. Control node linstor-client.conf uses linstor+ssl:// (localhost
+#      delegate only)
 #   4. CA cert is present on the control node
 #   5. LINSTOR controller module reachable over HTTPS (validates delegation)
 #   6. Satellite nodes are idempotent in LINSTOR over HTTPS (validates delegation)
@@ -110,9 +113,6 @@
   hosts: linstor_controllers[0]
   any_errors_fatal: true
   gather_facts: false
-  connection: local
-  vars:
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
 
   tasks:
     # =================================================================
@@ -126,6 +126,7 @@
         port: 3371
         state: started
         timeout: 5
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _ctrl_port_probe
       failed_when: false
       loop: "{{ groups['linstor_controllers'] }}"
@@ -135,7 +136,7 @@
     - name: Assert at least one controller is listening on 3371
       ansible.builtin.assert:
         that:
-          - _ctrl_port_probe.results | rejectattr('failed', 'eq', true) | list | length >= 1
+          - _ctrl_port_probe.results | rejectattr('msg', 'defined') | list | length >= 1
         fail_msg: |
           No controller in linstor_controllers responded on port 3371.
           In HA clusters, DRBD Reactor should have promoted exactly one node.
@@ -147,6 +148,7 @@
         port: 3367
         state: started
         timeout: 10
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       loop: "{{ groups['linstor_satellites'] }}"
       loop_control:
         label: "{{ item }}"
@@ -157,6 +159,8 @@
     - name: Read linstor-client.conf on control node
       ansible.builtin.slurp:
         src: "{{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }}"
+      when: linstor_api_delegate | default('localhost') == 'localhost'
+      delegate_to: localhost
       register: _client_conf
 
     - name: Assert linstor-client.conf uses linstor+ssl:// scheme
@@ -167,6 +171,7 @@
           {{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }} does not contain linstor+ssl://.
           ssl_init may not have written the control node client config.
         quiet: true
+      when: linstor_api_delegate | default('localhost') == 'localhost'
 
     # =================================================================
     # Control node: CA cert present at ssl_init_local_dir
@@ -174,6 +179,7 @@
     - name: Check CA cert on control node
       ansible.builtin.stat:
         path: "{{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.crt"
+      delegate_to: localhost
       register: _ca_crt_stat
 
     - name: Assert CA cert exists on control node
@@ -189,6 +195,7 @@
     # =================================================================
     - name: Read controller properties over HTTPS
       linbit.linstor.controller:
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _ctrl_props
       environment:
         LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
@@ -203,6 +210,7 @@
       linbit.linstor.node:
         name: "{{ item }}"
         ip: "{{ hostvars[item]['linstor_ip'] | default(hostvars[item]['ansible_host']) }}"
+      delegate_to: "{{ linstor_api_delegate | default('localhost') }}"
       register: _node_idem
       failed_when: _node_idem.changed
       environment:

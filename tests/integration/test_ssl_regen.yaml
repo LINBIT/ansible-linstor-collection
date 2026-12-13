@@ -33,7 +33,7 @@
 # the stale cert in /etc/linstor/ssl until the stack playbook is re-run.
 
 - name: Scenario 1 - stale per-node cert SAN reuse
-  hosts: "{{ test_regen_target | default('linstor-3') }}"
+  hosts: "{{ test_regen_target | default('linstor_satellites[-1]') }}"
   any_errors_fatal: true
   become: true
   gather_facts: false
@@ -204,7 +204,7 @@
           failed_when: false
 
 - name: Scenario 2 - stale keystore vs. fresh cert
-  hosts: "{{ test_regen_target | default('linstor-3') }}"
+  hosts: "{{ test_regen_target | default('linstor_satellites[-1]') }}"
   any_errors_fatal: true
   become: true
   gather_facts: false
