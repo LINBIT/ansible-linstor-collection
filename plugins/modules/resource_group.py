@@ -83,6 +83,8 @@ options:
     description:
       - Dictionary of LINSTOR properties to set on the resource group.
       - Use for properties like C(Cache/CachePool), C(Cache/Cachesize).
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   delete_properties:
@@ -260,6 +262,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     get_linstor_connection,
     check_api_response,
     compute_property_diff,
+    linstor_prop_value,
 )
 
 
@@ -316,10 +319,7 @@ def flatten_drbd_options(drbd_options):
         if options:
             for key, value in options.items():
                 prop_key = 'DrbdOptions/%s/%s' % (category_key, key)
-                # LINSTOR accepts only yes and no for DRBD on/off options
-                if isinstance(value, bool):
-                    value = 'yes' if value else 'no'
-                flat[prop_key] = str(value)
+                flat[prop_key] = linstor_prop_value(prop_key, value)
     return flat
 
 
@@ -513,7 +513,7 @@ def main():
             # resource_group_create ignores property_dict, so set
             # properties (including DRBD options) via a modify call.
             if all_properties:
-                prop_dict = {k: str(v) for k, v in all_properties.items()}
+                prop_dict = {k: linstor_prop_value(k, v) for k, v in all_properties.items()}
                 replies = lin.resource_group_modify(
                     name, property_dict=prop_dict)
                 check_api_response(

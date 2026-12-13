@@ -81,7 +81,10 @@ options:
     type: dict
     default: {}
   properties:
-    description: Dictionary of LINSTOR properties to set on the resource definition.
+    description:
+      - Dictionary of LINSTOR properties to set on the resource definition.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   delete_properties:
@@ -222,6 +225,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     get_linstor_connection,
     check_api_response,
     compute_property_diff,
+    linstor_prop_value,
     parse_size,
 )
 
@@ -244,10 +248,7 @@ def flatten_drbd_options(drbd_options):
         if options:
             for key, value in options.items():
                 prop_key = 'DrbdOptions/%s/%s' % (category_key, key)
-                # LINSTOR accepts only yes and no for DRBD on/off options
-                if isinstance(value, bool):
-                    value = 'yes' if value else 'no'
-                flat[prop_key] = str(value)
+                flat[prop_key] = linstor_prop_value(prop_key, value)
     return flat
 
 
@@ -398,7 +399,7 @@ def main():
 
             # Set properties via resource_dfn_modify
             if all_properties or delete_properties:
-                prop_dict = {k: str(v) for k, v in all_properties.items()}
+                prop_dict = {k: linstor_prop_value(k, v) for k, v in all_properties.items()}
                 replies = lin.resource_dfn_modify(
                     name,
                     property_dict=prop_dict,

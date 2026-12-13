@@ -68,7 +68,10 @@ options:
     type: str
     default: default
   properties:
-    description: Dictionary of LINSTOR properties to set on the node.
+    description:
+      - Dictionary of LINSTOR properties to set on the node.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   aux_properties:
@@ -338,6 +341,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     get_linstor_connection,
     check_api_response,
     compute_property_diff,
+    linstor_prop_value,
     same_ip,
     HAS_LINSTOR,
 )
@@ -606,7 +610,7 @@ def main():
 
             # Set properties on newly created node
             if all_properties or delete_properties:
-                prop_dict = {k: str(v) for k, v in all_properties.items()}
+                prop_dict = {k: linstor_prop_value(k, v) for k, v in all_properties.items()}
                 replies = lin.node_modify(name, property_dict=prop_dict,
                                           delete_props=delete_properties or None)
                 check_api_response(module, replies, 'set properties on node %s' % name)

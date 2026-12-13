@@ -169,7 +169,7 @@ def main():
 
         # state == 'present'
         entries_to_set, entries_to_delete = compute_property_diff(
-            current_entries, entries, delete_entries)
+            current_entries, entries, delete_entries, linstor_props=False)
 
         if not entries_to_set and not entries_to_delete:
             module.exit_json(changed=False, name=name,

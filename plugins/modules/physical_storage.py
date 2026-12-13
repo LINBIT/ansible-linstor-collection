@@ -95,6 +95,8 @@ options:
       - Properties to set on the storage pool created with O(storage_pool).
       - Also set when the module registers the storage pool on an existing
         device pool.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   sed:
@@ -293,6 +295,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     linstor_argument_spec,
     get_linstor_connection,
     check_api_response,
+    linstor_prop_value,
     format_api_errors,
     format_linstor_exception,
     parse_size,
@@ -386,7 +389,7 @@ def register_storage_pool(module, lin, result):
     props = module.params['storage_pool_props'] or {}
     if props:
         replies = lin.storage_pool_modify(
-            node, storage_pool, property_dict={k: str(v) for k, v in props.items()})
+            node, storage_pool, property_dict={k: linstor_prop_value(k, v) for k, v in props.items()})
         check_api_response(
             module, replies, 'set properties on storage pool %s/%s' % (node, storage_pool))
 
@@ -505,7 +508,7 @@ def main():
             create_kwargs['storage_pool_name'] = storage_pool
             props = module.params['storage_pool_props'] or {}
             if props:
-                create_kwargs['storage_pool_props'] = {k: str(v) for k, v in props.items()}
+                create_kwargs['storage_pool_props'] = {k: linstor_prop_value(k, v) for k, v in props.items()}
 
         replies = lin.physical_storage_create_device_pool(**create_kwargs)
         check_api_response(

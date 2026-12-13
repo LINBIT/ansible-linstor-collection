@@ -143,7 +143,10 @@ options:
     default: false
     version_added: "0.9.11"
   properties:
-    description: Dictionary of LINSTOR properties to set on the resource.
+    description:
+      - Dictionary of LINSTOR properties to set on the resource.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   delete_properties:
@@ -413,6 +416,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     get_linstor_connection,
     check_api_response,
     compute_property_diff,
+    linstor_prop_value,
     parse_size,
     HAS_LINSTOR,
 )
@@ -946,7 +950,7 @@ def main():
 
         # Set properties on the new resource
         if properties or delete_properties:
-            prop_dict = {k: str(v) for k, v in properties.items()}
+            prop_dict = {k: linstor_prop_value(k, v) for k, v in properties.items()}
             replies = lin.resource_dfn_modify(
                 name,
                 property_dict=prop_dict,

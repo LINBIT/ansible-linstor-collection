@@ -2,6 +2,11 @@
 ---
 bugfixes:
   - >-
-    resource_group, resource_definition - a boolean value in ``drbd_options``, such as an unquoted
-    ``tls: yes``, now becomes ``yes`` or ``no`` instead of ``True`` or ``False``, which LINSTOR
-    rejected for DRBD on/off options.
+    controller, node, physical_storage, resource, resource_definition, resource_group,
+    snapshot, storage_pool, volume_group - a boolean property value, such as an unquoted
+    ``tls: yes`` in ``drbd_options`` or ``DrbdOptions/Net/tls: yes`` in ``properties``, became
+    ``True`` or ``False``. LINSTOR rejected that for DRBD on/off options, and stored its own
+    boolean properties as ``true`` or ``false``, so the module reported a change on every
+    run. A boolean now becomes ``yes`` or ``no`` under ``DrbdOptions/Net/``,
+    ``DrbdOptions/Disk/``, ``DrbdOptions/Resource/`` and ``DrbdOptions/PeerDevice/``, and
+    ``true`` or ``false`` under any other key except ``Aux/``.

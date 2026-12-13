@@ -191,8 +191,35 @@ def check_api_response(module, replies, action_description):
                 action_description, format_api_errors(replies) or str(replies)))
 
 
-def compute_property_diff(current_props, desired_props, delete_props=None):
+_DRBD_OPTION_PREFIXES = (
+    'DrbdOptions/Net/',
+    'DrbdOptions/Disk/',
+    'DrbdOptions/Resource/',
+    'DrbdOptions/PeerDevice/',
+)
+
+
+def linstor_prop_value(key, value):
+    """Return a property value as the string LINSTOR expects for its key.
+
+    Only a bool is converted: DRBD on/off options take only yes or no,
+    LINSTOR stores its own boolean properties as true or false, and Aux/
+    values are stored verbatim. Every other value is sent as written.
+    """
+    key = str(key)
+    if isinstance(value, bool) and not key.startswith('Aux/'):
+        if key.startswith(_DRBD_OPTION_PREFIXES):
+            return 'yes' if value else 'no'
+        return 'true' if value else 'false'
+    return str(value)
+
+
+def compute_property_diff(current_props, desired_props, delete_props=None,
+                          linstor_props=True):
     """Compare current and desired properties, return changes needed.
+
+    With linstor_props false, as for key-value store entries, values are
+    compared and sent as plain strings.
 
     Returns:
         tuple: (props_to_set, props_to_delete) where props_to_set is a dict
@@ -204,9 +231,10 @@ def compute_property_diff(current_props, desired_props, delete_props=None):
 
     if desired_props:
         for key, value in desired_props.items():
+            value = linstor_prop_value(key, value) if linstor_props else str(value)
             current_value = current_props.get(key)
-            if current_value is None or str(current_value) != str(value):
-                props_to_set[key] = str(value)
+            if current_value is None or str(current_value) != value:
+                props_to_set[key] = value
 
     if delete_props:
         for key in delete_props:

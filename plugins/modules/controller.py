@@ -18,7 +18,10 @@ options:
     default: present
     choices: [present]
   properties:
-    description: Dictionary of LINSTOR properties to set on the controller.
+    description:
+      - Dictionary of LINSTOR properties to set on the controller.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   aux_properties:

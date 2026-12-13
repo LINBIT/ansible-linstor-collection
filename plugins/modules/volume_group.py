@@ -28,7 +28,10 @@ options:
     description: Whether to use gross size calculation.
     type: bool
   properties:
-    description: Dictionary of LINSTOR properties to set on the volume group.
+    description:
+      - Dictionary of LINSTOR properties to set on the volume group.
+      - A boolean becomes C(yes) or C(no) under C(DrbdOptions/{Net,Disk,Resource,PeerDevice}/),
+        C(True) or C(False) under C(Aux/), and C(true) or C(false) elsewhere. Strings stay as is.
     type: dict
     default: {}
   delete_properties:
@@ -145,6 +148,7 @@ from ansible_collections.linbit.linstor.plugins.module_utils.linstor_connection 
     get_linstor_connection,
     check_api_response,
     compute_property_diff,
+    linstor_prop_value,
 )
 
 
@@ -280,7 +284,7 @@ def main():
 
         # Set properties via modify (some create calls ignore property_dict)
         if properties:
-            prop_dict = {k: str(v) for k, v in properties.items()}
+            prop_dict = {k: linstor_prop_value(k, v) for k, v in properties.items()}
             replies = lin.volume_group_modify(
                 resource_group, volume_nr,
                 property_dict=prop_dict)
