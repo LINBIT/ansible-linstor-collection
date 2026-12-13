@@ -3,7 +3,7 @@
 # Feature toggles (both default to true: if the role runs, encrypt everything)
 ssl_init_https: true
 ssl_init_satellite: true
-ssl_init_https_mtls: false
+ssl_init_https_mtls: "{{ linstor_ssl_mtls | default(false) | bool }}"
 
 # Private CA
 ssl_init_ca_name: "LINSTOR CA"

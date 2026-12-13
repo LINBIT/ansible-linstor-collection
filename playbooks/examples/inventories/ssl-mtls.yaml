@@ -43,8 +43,7 @@ all:
     linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
 
     linstor_ssl: true
-    cluster_init_ssl_mtls: true
-    cluster_init_token_auth: false
+    linstor_ssl_mtls: true
 
     # Keep this cluster's CA and certificates in its own folder, apart from other SSL clusters
     ssl_init_local_dir: "{{ inventory_dir }}/linstor/ssl"

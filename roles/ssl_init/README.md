@@ -7,14 +7,14 @@ Configure SSL/TLS for LINSTOR REST API and satellite connections.
 > Use token authentication instead, which the [`auth_init`](../auth_init/README.md) role sets up and `cluster_init` turns on by default.
 > LINSTOR 1.34.0 and later enable it with a single command, which requires a token for every REST API request and turns on HTTPS with a self-signed certificate.
 > This role stays supported for what token authentication does not cover: certificates from a private CA that strict TLS clients verify, and SSL between the controller and the satellites.
-> When you use this role, authenticate REST API clients with its built-in mTLS (`ssl_init_https_mtls`) instead of token authentication.
-> Through `cluster_init`, set `cluster_init_ssl_mtls: true` and `cluster_init_token_auth: false`.
+> When you use this role, authenticate REST API clients with its built-in mTLS (`linstor_ssl_mtls: true`) instead of token authentication.
+> Through `cluster_init`, set `linstor_ssl: true` and `linstor_ssl_mtls: true`, and `auth_init` skips itself.
 > With [externally-provided certificates](#using-externally-provided-certificates), which mTLS does not support, keep token authentication.
 
 This role automates the full certificate lifecycle and LINSTOR configuration for two independently toggleable features:
 REST API HTTPS (controller serves HTTPS on port 3371) and satellite SSL (controller-to-satellite mutual TLS on port 3367).
 An optional third feature, REST API mTLS, adds client certificate authentication on top of HTTPS.
-REST API mTLS is off by default (`ssl_init_https_mtls: false`).
+REST API mTLS is off by default, and `linstor_ssl_mtls: true` in the inventory turns it on.
 
 On clusters running LINSTOR 1.34.0 or later, token authentication from the `auth_init` role is the default way to control REST API access.
 REST API mTLS is the alternative for clusters that use this role.
@@ -40,7 +40,7 @@ Java `keytool` must be available on all cluster nodes (installed by the `linstor
 |---|---|---|
 | `ssl_init_https` | `true` | Enable HTTPS on the LINSTOR REST API (port 3371) |
 | `ssl_init_satellite` | `true` | Enable SSL for controller-to-satellite communication (port 3367) |
-| `ssl_init_https_mtls` | `false` | Enable client certificate authentication for the REST API (requires `ssl_init_https`) |
+| `ssl_init_https_mtls` | `{{ linstor_ssl_mtls \| default(false) }}` | Enable client certificate authentication for the REST API (requires `ssl_init_https`) |
 | `ssl_init_generate_certs` | `true` | Generate a private CA and sign per-node certificates |
 | `ssl_init_ca_name` | `LINSTOR CA` | Common name for the private CA certificate |
 | `ssl_init_ca_validity_days` | `3650` | Validity period in days for the CA certificate |
@@ -129,7 +129,7 @@ Controller certificates need additional SANs:
 These match the SANs that the built-in certificate generation creates automatically.
 For complete certificate generation instructions, refer to the SSL/TLS section in the LINSTOR User's Guide.
 
-mTLS client certificate authentication (`ssl_init_https_mtls`) is not supported with external certificates because client certificate signing requires the CA private key.
+mTLS client certificate authentication (`linstor_ssl_mtls`) is not supported with external certificates because client certificate signing requires the CA private key.
 
 #### Example playbook
 

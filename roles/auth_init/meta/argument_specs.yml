@@ -19,6 +19,9 @@ argument_specs:
         controllers older than 1.34.0, so it is safe to run against clusters that do not support
         token authentication yet.
       - Idempotent. A cluster with token authentication already enabled is left unchanged.
+      - >-
+        Skips itself when the C(linstor_ssl) and C(linstor_ssl_mtls) inventory variables are both
+        true, because client certificates already authenticate REST API clients.
     options:
       auth_init_description:
         type: str

@@ -14,7 +14,7 @@
 #   5. LINSTOR controller module reachable over HTTPS (validates delegation)
 #   6. Satellite nodes are idempotent in LINSTOR over HTTPS (validates delegation)
 #   7. Keystore and truststore are mode 0640
-#   8. With -e cluster_init_ssl_mtls=true, the controller accepts the client
+#   8. With -e linstor_ssl_mtls=true, the controller accepts the client
 #      certificate, rejects a request without one, and the client
 #      certificate carries the clientAuth extensions
 
@@ -220,7 +220,7 @@
   tasks:
     - name: Skip play when mTLS is off
       ansible.builtin.meta: end_play
-      when: not (cluster_init_ssl_mtls | default(false) | bool)
+      when: not (linstor_ssl_mtls | default(false) | bool)
 
     - name: Query controller version with the client certificate
       ansible.builtin.uri:

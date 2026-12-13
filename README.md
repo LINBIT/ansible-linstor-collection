@@ -180,6 +180,8 @@ vars:
   linstor_ssl: true  # Use linstor+ssl:// URI
 ```
 
+`linstor_ssl_mtls: true` in the inventory adds client certificate authentication (mTLS) for the REST API: `ssl_init` reads it as the default of `ssl_init_https_mtls`, and `auth_init` skips itself when `linstor_ssl` is also true.
+
 LINSTOR modules resolve the controller URI in this order (first match wins), similarly to the [LINSTOR client](https://linbit.com/drbd-user-guide/linstor-guide-1_0-en/#s-using_the_linstor_client):
 
 1. `controllers` module parameter (overrides everything else)

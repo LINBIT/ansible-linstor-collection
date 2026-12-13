@@ -37,7 +37,7 @@ The following inventory groups are used:
 | `cluster_init_deploy_resource_groups` | `true` | Create resource groups from the `linstor_resource_groups` inventory variable |
 | `cluster_init_ha_database` | `true` | Convert LINSTOR database to HA. Auto-skips unless at least 2 combined controller+satellite nodes and at least 3 total satellites exist |
 | `linstor_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL). The roles `cluster_init` runs and the `controller_env` lookup read the same variable |
-| `cluster_init_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true` and `cluster_init_token_auth: false`) |
+| `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role skips itself |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |
 
 When `cluster_init_deploy_storage` is enabled, the role includes `linbit.linstor.storage_pool` which reads the `linstor_storage_pools` inventory variable.
@@ -112,8 +112,7 @@ Full deployment with SSL/TLS encryption and client certificate authentication (m
         cluster_init_deploy_storage: true
         cluster_init_ha_database: true      # cluster_init default
         linstor_ssl: true
-        cluster_init_ssl_mtls: true
-        cluster_init_token_auth: false
+        linstor_ssl_mtls: true
         cluster_init_repo_access: customer  # cluster_init default
 ```
 
@@ -186,7 +185,7 @@ For everyday deployments, prefer `cluster_init`.
     cluster_init_linstor_gateway: false  # cluster_init default
     cluster_init_repo_access: customer   # cluster_init default
     linstor_ssl: false                   # cluster_init default
-    cluster_init_ssl_mtls: false         # cluster_init default
+    linstor_ssl_mtls: false              # cluster_init default
     cluster_init_token_auth: true        # cluster_init default
     # Inventory variable that controller_install reads itself, shown here for completeness
     linstor_master_passphrase: "{{ vault_linstor_master_passphrase }}"
@@ -249,8 +248,6 @@ For everyday deployments, prefer `cluster_init`.
           tags:
             - linstor
             - linstor_ssl
-      vars:
-        ssl_init_https_mtls: "{{ cluster_init_ssl_mtls }}"
       when: linstor_ssl | bool
 
     - name: Register LINSTOR cluster membership

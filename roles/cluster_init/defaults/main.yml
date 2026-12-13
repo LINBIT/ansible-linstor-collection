@@ -18,8 +18,5 @@ cluster_init_linstor_gateway: false
 # Repo access type: customer|public|none, see linbit.common collection
 cluster_init_repo_access: customer
 
-# Restrict REST API to clients with a valid certificate (requires linstor_ssl)
-cluster_init_ssl_mtls: false
-
 # Token authentication: require a valid token for all REST API requests.
 cluster_init_token_auth: true

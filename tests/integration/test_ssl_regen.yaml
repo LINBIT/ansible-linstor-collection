@@ -151,7 +151,7 @@
           ansible.builtin.import_role:
             name: linbit.linstor.ssl_init
           vars:
-            ssl_init_https_mtls: "{{ cluster_init_ssl_mtls | default(false) | bool }}"
+            ssl_init_https_mtls: "{{ linstor_ssl_mtls | default(false) | bool }}"
 
         - name: Read SAN of cert on control node after re-run
           ansible.builtin.command:
@@ -273,7 +273,7 @@
           ansible.builtin.import_role:
             name: linbit.linstor.ssl_init
           vars:
-            ssl_init_https_mtls: "{{ cluster_init_ssl_mtls | default(false) | bool }}"
+            ssl_init_https_mtls: "{{ linstor_ssl_mtls | default(false) | bool }}"
 
         - name: Read SHA-256 fingerprint of cert on disk after re-run
           ansible.builtin.shell:
