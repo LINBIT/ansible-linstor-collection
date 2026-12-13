@@ -7,8 +7,8 @@ Configure SSL/TLS for LINSTOR REST API and satellite connections.
 > Use token authentication instead, which the [`auth_init`](../auth_init/README.md) role sets up and `cluster_init` turns on by default.
 > LINSTOR 1.34.0 and later enable it with a single command, which requires a token for every REST API request and turns on HTTPS with a self-signed certificate.
 > This role stays supported for what token authentication does not cover: certificates from a private CA that strict TLS clients verify, and SSL between the controller and the satellites.
-> When you use this role, authenticate REST API clients with its built-in mTLS (`linstor_ssl_mtls: true`) instead of token authentication.
-> Through `cluster_init`, set `linstor_ssl: true` and `linstor_ssl_mtls: true`, and `auth_init` skips itself.
+> With this role, REST API clients authenticate with a token or with a client certificate (mTLS).
+> Through `cluster_init`, `linstor_ssl: true` keeps token authentication, and `linstor_ssl_mtls: true` as well replaces it with mTLS, so `auth_init` skips itself.
 > With [externally-provided certificates](#using-externally-provided-certificates), which mTLS does not support, keep token authentication.
 
 This role automates the full certificate lifecycle and LINSTOR configuration for two independently toggleable features:
@@ -176,7 +176,8 @@ Enable SSL through `cluster_init` (encrypts both REST API and satellite connecti
         linstor_ssl: true
 ```
 
-Use the role standalone (after controller and satellite are installed):
+Use the role standalone (after controller and satellite are installed).
+Set `linstor_ssl: true` in the inventory first, and `linstor_ssl_mtls: true` for mTLS, so that later runs of `client_install` and `auth_init` keep the `linstor+ssl://` client configuration:
 
 ```yaml
 - name: Configure LINSTOR SSL
@@ -192,6 +193,7 @@ Use the role standalone (after controller and satellite are installed):
 ### Converting an existing cluster to SSL
 
 Run the role against an existing non-SSL cluster to enable SSL.
+Set `linstor_ssl: true` in the inventory before the run, as for a standalone run, so later playbook runs keep the SSL client configuration.
 It generates certificates, configures TOML files, updates node network interfaces to SSL, and restarts services.
 Use `--limit` for staged rollouts: the role detects which nodes still need SSL and only processes those.
 
