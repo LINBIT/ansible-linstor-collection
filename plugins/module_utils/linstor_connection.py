@@ -288,6 +288,100 @@ def flatten_drbd_options(drbd_options):
     return flat
 
 
+CONNECTION_PATHS_NAMESPACE = 'Paths'
+
+
+# The controller refuses to delete its own connection properties, such as the DRBD Proxy AutoEnable flag
+CONNECTION_USER_PROPERTY_PREFIXES = ('DrbdOptions/', 'Aux/', CONNECTION_PATHS_NAMESPACE + '/')
+
+
+def same_node_pair(nodes, node_a, node_b):
+    """Return whether a connection between node_a and node_b joins the two nodes in nodes."""
+    wanted = sorted(n.lower() for n in nodes)
+    return wanted == sorted([node_a.lower(), node_b.lower()])
+
+
+def stored_node_names(nodes, node_a, node_b):
+    """Return nodes in their given order, spelled the way LINSTOR stores them."""
+    stored = {node_a.lower(): node_a, node_b.lower(): node_b}
+    return [stored.get(n.lower(), n) for n in nodes]
+
+
+def connection_paths(props):
+    """Return the connection paths in props as {path: {node: interface}}."""
+    prefix = CONNECTION_PATHS_NAMESPACE + '/'
+    paths = {}
+    for key, value in props.items():
+        if not key.startswith(prefix):
+            continue
+        parts = key[len(prefix):].split('/')
+        if len(parts) == 2:
+            paths.setdefault(parts[0], {})[parts[1]] = value
+    return paths
+
+
+def connection_property_changes(module, nodes, current_props):
+    """Return (props_to_set, props_to_delete) for a node or resource connection module.
+
+    nodes holds the two node names as LINSTOR stores them, which path keys must use.
+    Reads the properties, drbd_options, delete_properties, paths, delete_paths and
+    state options. With state absent every property a user can set is deleted.
+    """
+    if module.params['state'] == 'absent':
+        return {}, sorted(k for k in current_props if k.startswith(CONNECTION_USER_PROPERTY_PREFIXES))
+
+    paths = module.params['paths'] or {}
+    delete_paths = module.params['delete_paths'] or []
+
+    both_listed = sorted(set(paths) & set(delete_paths))
+    if both_listed:
+        module.fail_json(msg="Paths both set and deleted: %s" % ', '.join(both_listed))
+    slashed = sorted(name for name in list(paths) + delete_paths if '/' in name)
+    if slashed:
+        module.fail_json(msg="Path names cannot contain '/': %s" % ', '.join(slashed))
+
+    stored = dict((n.lower(), n) for n in nodes)
+    desired = dict(module.params['properties'] or {})
+    desired.update(flatten_drbd_options(module.params['drbd_options']))
+    for name, ends in paths.items():
+        ends = ends or {}
+        if sorted(n.lower() for n in ends) != sorted(stored):
+            module.fail_json(
+                msg="Path '%s' must name an interface for each node of the connection, %s" % (
+                    name, ' and '.join(nodes)))
+        for node, interface in ends.items():
+            desired['%s/%s/%s' % (CONNECTION_PATHS_NAMESPACE, name, stored[node.lower()])] = interface
+
+    delete_props = list(module.params['delete_properties'] or [])
+    for name in delete_paths:
+        prefix = '%s/%s/' % (CONNECTION_PATHS_NAMESPACE, name)
+        delete_props.extend(k for k in current_props if k.startswith(prefix))
+
+    return compute_property_diff(current_props, desired, delete_props)
+
+
+def connection_argument_spec():
+    """argument_spec shared by the node_connection and resource_connection modules."""
+    argument_spec = linstor_argument_spec()
+    argument_spec.update(dict(
+        nodes=dict(type='list', elements='str', required=True),
+        state=dict(type='str', default='present', choices=['present', 'absent']),
+        drbd_options=dict(type='dict', default={}),
+        properties=dict(type='dict', default={}),
+        delete_properties=dict(type='list', elements='str', default=[]),
+        paths=dict(type='dict', default={}),
+        delete_paths=dict(type='list', elements='str', default=[]),
+    ))
+    return argument_spec
+
+
+def check_node_pair(module):
+    """Fail the module unless the nodes option names two different nodes."""
+    nodes = module.params['nodes']
+    if len(nodes) != 2 or nodes[0].lower() == nodes[1].lower():
+        module.fail_json(msg="nodes must name two different nodes, got %s" % nodes)
+
+
 def same_ip(a, b):
     """Compare two IP addresses by value, so different spellings of the same IPv6 address match."""
     try:

@@ -283,6 +283,97 @@
       failed_when: not netif_v6_del.changed
 
     # =================================================================
+    # linstor_node_connection
+    # =================================================================
+    # Aux properties only: DRBD options or paths here would change every resource between the nodes
+    - name: "NodeConn: remove leftover test properties"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        delete_properties: [Aux/test-conn]
+
+    - name: "NodeConn: set an Aux property"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        properties:
+          Aux/test-conn: "1"
+      register: nc_set
+      failed_when: not nc_set.changed or nc_set.properties['Aux/test-conn'] != '1'
+
+    - name: "NodeConn: idempotent with the nodes reversed"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node2 }}"
+          - "{{ _test_node }}"
+        properties:
+          Aux/test-conn: "1"
+      register: nc_idem
+      failed_when: nc_idem.changed
+
+    - name: "NodeConn: check_mode reports a new path and DRBD option"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        drbd_options:
+          net:
+            max-buffers: 8000
+        paths: "{{ {'test-path': {_test_node: 'default', _test_node2: 'default'}} }}"
+      check_mode: true
+      register: nc_check
+      failed_when: >-
+        not nc_check.changed
+        or nc_check.paths['test-path'][_test_node] != 'default'
+        or nc_check.properties['DrbdOptions/Net/max-buffers'] != '8000'
+
+    - name: "NodeConn: read the connection"
+      linbit.linstor.node_connection_info:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+      register: nc_info
+
+    - name: "NodeConn: check_mode did not apply"
+      ansible.builtin.assert:
+        that:
+          - nc_info.node_connections | length == 1
+          - "'test-path' not in nc_info.node_connections[0].paths"
+          - "'DrbdOptions/Net/max-buffers' not in nc_info.node_connections[0].properties"
+          - nc_info.node_connections[0].properties['Aux/test-conn'] == '1'
+        fail_msg: "Unexpected node connection: {{ nc_info.node_connections }}"
+        quiet: true
+
+    - name: "NodeConn: refuse a path with one node"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        paths: "{{ {'test-path': {_test_node: 'default'}} }}"
+      register: nc_half_path
+      failed_when: nc_half_path is not failed
+
+    - name: "NodeConn: delete the Aux property"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        delete_properties: [Aux/test-conn]
+      register: nc_del
+      failed_when: not nc_del.changed or 'Aux/test-conn' in nc_del.properties
+
+    - name: "NodeConn: delete idempotent"
+      linbit.linstor.node_connection:
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        delete_properties: [Aux/test-conn]
+      register: nc_del_idem
+      failed_when: nc_del_idem.changed
+
+    # =================================================================
     # linstor_storage_pool
     # =================================================================
     - name: "SP: idempotent on existing pool"
@@ -992,6 +1083,99 @@
         active: true
       register: res_act_idem
       failed_when: res_act_idem.changed
+
+    # =================================================================
+    # linstor_resource_connection
+    # =================================================================
+    - name: "RscConn: set a DRBD option and a path"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        drbd_options:
+          peer_device:
+            c-max-rate: 409600
+        paths: "{{ {'test-path': {_test_node: 'default', _test_node2: 'default'}} }}"
+      register: rc_set
+      failed_when: >-
+        not rc_set.changed
+        or rc_set.properties['DrbdOptions/PeerDevice/c-max-rate'] != '409600'
+        or rc_set.paths['test-path'][_test_node2] != 'default'
+
+    - name: "RscConn: idempotent with the nodes reversed"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node2 }}"
+          - "{{ _test_node }}"
+        drbd_options:
+          peer_device:
+            c-max-rate: 409600
+        paths: "{{ {'test-path': {_test_node: 'default', _test_node2: 'default'}} }}"
+      register: rc_idem
+      failed_when: rc_idem.changed
+
+    - name: "RscConn: read the connection"
+      linbit.linstor.resource_connection_info:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+      register: rc_info
+
+    - name: "RscConn: info returns the path and DRBD option"
+      ansible.builtin.assert:
+        that:
+          - rc_info.resource_connections | length == 1
+          - rc_info.resource_connections[0].paths['test-path'][_test_node] == 'default'
+          - rc_info.resource_connections[0].properties['DrbdOptions/PeerDevice/c-max-rate'] == '409600'
+        fail_msg: "Unexpected resource connection: {{ rc_info.resource_connections }}"
+        quiet: true
+
+    - name: "RscConn: check_mode reports the path deletion"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        delete_paths: [test-path]
+      check_mode: true
+      register: rc_check
+      failed_when: not rc_check.changed or 'test-path' in rc_check.paths
+
+    - name: "RscConn: delete the path"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        delete_paths: [test-path]
+      register: rc_del_path
+      failed_when: >-
+        not rc_del_path.changed
+        or 'test-path' in rc_del_path.paths
+        or 'DrbdOptions/PeerDevice/c-max-rate' not in rc_del_path.properties
+
+    - name: "RscConn: delete every property"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        state: absent
+      register: rc_absent
+      failed_when: not rc_absent.changed or rc_absent.properties != {}
+
+    - name: "RscConn: absent idempotent"
+      linbit.linstor.resource_connection:
+        resource: test-manual-res
+        nodes:
+          - "{{ _test_node }}"
+          - "{{ _test_node2 }}"
+        state: absent
+      register: rc_absent_idem
+      failed_when: rc_absent_idem.changed
 
     - name: "Cleanup: delete manual resource"
       linbit.linstor.resource:

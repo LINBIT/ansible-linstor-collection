@@ -72,6 +72,8 @@ Custom Ansible modules for managing LINSTOR objects declaratively. Install [`pyt
 | `node_info` | Read-only query for nodes (filter by `name`, or omit for all) |
 | `node_interface` | Manage node net interfaces (create, modify, delete) |
 | `node_interface_info` | Read-only query for a node's network interfaces (requires `node`, optional `name`) |
+| `node_connection` | Manage the properties, DRBD options, and paths of the connection between two nodes |
+| `node_connection_info` | Read-only query for node connections (filter by `nodes`, or omit for all) |
 | `physical_storage` | Create LVM, LVM thin, ZFS, or SPDK device pools on a satellite from unused block devices, optionally under VDO or on self-encrypting drives, and register a storage pool in the same call (`state: present` only, LINSTOR has no device pool delete) |
 | `physical_storage_info` | Read-only query for unused block devices that satellites report as eligible for `physical_storage` (filter by `node`, or omit for all) |
 | `storage_pool` | Manage storage pools on nodes (LVM, LVM thin, ZFS, file, etc.) |
@@ -84,6 +86,8 @@ Custom Ansible modules for managing LINSTOR objects declaratively. Install [`pyt
 | `resource_definition_info` | Read-only query for resource definitions and volume definitions (filter by `name`, or omit for all) |
 | `resource` | Deploy resources via spawn, autoplace, or manual placement |
 | `resource_info` | Read-only query for resources, placement, and flags (filter by `name`, or omit for all) |
+| `resource_connection` | Manage the properties, DRBD options, and paths of one resource's connection between two nodes |
+| `resource_connection_info` | Read-only query for a resource's connections (requires `resource`, optional `nodes`) |
 | `snapshot` | Manage snapshots (create, delete, rollback, restore to new resource) |
 | `snapshot_info` | Read-only query for a resource's snapshots (requires `resource`, optional `name`) |
 | `remote` | Manage remotes for backup shipping (S3, LINSTOR-to-LINSTOR, EBS) |

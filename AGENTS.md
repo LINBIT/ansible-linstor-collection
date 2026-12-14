@@ -131,6 +131,12 @@ A remote `linstor_api_delegate` keeps the play's become so it can read the token
   `controller_modify_auth_token()` reports success even with no change, so compute idempotency by diffing against `controller_list_auth_tokens()`.
   `ip_filter` accepts a single IP only, not a CIDR range.
   Read the token list from `controller_list_auth_tokens()[0].data_v1` (a dict with a `list` key). Do not use the `AuthToken.created_at` property, which raises `ValueError` on the controller's nanosecond timestamps.
+- **Connection API quirks** (they drive the `node_connection` and `resource_connection` module design):
+  Connections have no create or delete call. `node_conn_modify()` and `resource_conn_modify()` create the connection with its first property, and LINSTOR deletes a node connection with its last property. A resource connection stays.
+  A resource connection needs a replica on both nodes. `resource_conn_list_raise()` lists every replica pair, `node_conn_list_raise()` only the node connections that have properties.
+  Path keys (`Paths/<path>/<node>`) must spell the node name the way LINSTOR stores it. The controller compares it case-sensitively, and a path with a third key makes the satellite fail to write the resource file.
+  The controller refuses to delete its own connection properties, such as the DRBD Proxy `AutoEnable` property, and rolls back the whole call.
+- **DRBD range options take a plain number in the option's unit**: for example `c-max-rate` in KiB. The `linstor` CLI converts values such as `400M` itself, python-linstor and the REST API do not.
 
 ## Conventions
 

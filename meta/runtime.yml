@@ -22,6 +22,8 @@ action_groups:
     - key_value_store
     - key_value_store_info
     - node
+    - node_connection
+    - node_connection_info
     - node_info
     - node_interface
     - node_interface_info
@@ -30,6 +32,8 @@ action_groups:
     - remote
     - remote_info
     - resource
+    - resource_connection
+    - resource_connection_info
     - resource_definition
     - resource_definition_info
     - resource_group
