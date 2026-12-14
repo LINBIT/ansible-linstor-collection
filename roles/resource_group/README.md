@@ -183,7 +183,7 @@ Refer to the [`ktls_init` README](https://github.com/LINBIT/ansible-drbd-collect
 > TLS encrypts all DRBD network traffic, including replication writes, resyncs and the reads and writes of diskless clients.
 > This costs CPU time, lowers throughput and reduces IOPS.
 > Enable it only when necessary.
-> You can turn it on and off to measure the effect on your workloads.
+> Toggling TLS on an existing resource currently requires a manual reconnect of all its connections: run `drbdadm disconnect <resource>` on every node that holds the resource, then `linstor node reconnect` for those nodes.
 
 > [!IMPORTANT]
 > Set `tls` on a resource group for all of its resources, or on a resource definition for one resource.
