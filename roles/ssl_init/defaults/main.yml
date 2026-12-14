@@ -26,6 +26,11 @@ ssl_init_dir: /etc/linstor/ssl
 # signed node certs. Persists across runs so new nodes can be signed later.
 ssl_init_local_dir: "{{ lookup('env', 'HOME') }}/.config/linstor/ssl"
 
+# Keep the CA key on the control node, in ssl_init_local_dir, after the run
+ssl_init_save_ca_control_node: true
+# Keep the CA key and certificate in /root/.config/linstor/ca on every controller
+ssl_init_save_ca_controllers: false
+
 # Passwords (vault-ready)
 ssl_init_keystore_password: linstor
 ssl_init_truststore_password: linstor

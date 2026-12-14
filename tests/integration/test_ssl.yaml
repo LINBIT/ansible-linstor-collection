@@ -9,7 +9,9 @@
 # calls run from the delegate.
 #
 # Tests:
-#   1. CA private key did not leak to managed nodes
+#   1. CA private key did not leak to /etc/linstor/ssl on managed nodes, and
+#      is on the control node and the controllers where
+#      ssl_init_save_ca_control_node and ssl_init_save_ca_controllers say
 #   2. SSL ports are listening (3371 controller, 3367 satellites)
 #   3. Control node linstor-client.conf uses linstor+ssl://
 #   4. CA cert is present on the control node
@@ -36,8 +38,54 @@
       ansible.builtin.assert:
         that:
           - not _ca_key_stat.stat.exists
-        fail_msg: "CA private key found at /etc/linstor/ssl/ca.key on {{ inventory_hostname }} - key must not leave the Ansible control node"
+        fail_msg: "CA private key found at /etc/linstor/ssl/ca.key on {{ inventory_hostname }}"
         quiet: true
+
+    - name: Check for the CA key on control node
+      ansible.builtin.stat:
+        path: "{{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.key"
+      delegate_to: localhost
+      become: false
+      run_once: true  # noqa: run-once[task]
+      register: _local_ca_key_stat
+
+    - name: Assert the CA key is on the control node only when ssl_init_save_ca_control_node is true
+      ansible.builtin.assert:
+        that:
+          - _local_ca_key_stat.stat.exists == (ssl_init_save_ca_control_node | default(true) | bool)
+        fail_msg: >-
+          {{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.key
+          {{ 'exists' if _local_ca_key_stat.stat.exists else 'is missing' }} with
+          ssl_init_save_ca_control_node {{ ssl_init_save_ca_control_node | default(true) | bool }}.
+        quiet: true
+      run_once: true  # noqa: run-once[task]
+
+    - name: Check for the CA key and certificate on the controller
+      ansible.builtin.stat:
+        path: "/root/.config/linstor/ca/{{ item }}"
+      loop:
+        - ca.key
+        - ca.crt
+      register: _controller_ca_stat
+      when: inventory_hostname in groups['linstor_controllers']
+
+    - name: Assert the controller holds the CA key only when ssl_init_save_ca_controllers is true
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists == (ssl_init_save_ca_controllers | default(false) | bool)
+          - not item.stat.exists or (item.stat.mode == '0600' and item.stat.pw_name == 'root')
+          - not item.stat.exists or item.item != 'ca.key' or not _local_ca_key_stat.stat.exists
+            or item.stat.checksum == _local_ca_key_stat.stat.checksum
+        fail_msg: >-
+          /root/.config/linstor/ca/{{ item.item }} on {{ inventory_hostname }}
+          {{ 'exists' if item.stat.exists else 'is missing' }} with ssl_init_save_ca_controllers
+          {{ ssl_init_save_ca_controllers | default(false) | bool }}, or it is not a root-only 0600 file,
+          or the key differs from the one on the control node.
+        quiet: true
+      loop: "{{ _controller_ca_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: inventory_hostname in groups['linstor_controllers']
 
     - name: Read SAN of cert on managed node
       ansible.builtin.command:

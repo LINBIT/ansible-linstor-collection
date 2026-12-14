@@ -58,6 +58,8 @@ Java `keytool` must be available on all cluster nodes (installed by the `linstor
 | `ssl_init_keystore_password` | `linstor` | Password for Java keystores (use Ansible Vault for production) |
 | `ssl_init_truststore_password` | `linstor` | Password for Java truststores (use Ansible Vault for production) |
 | `ssl_init_key_password` | `linstor` | Password for private keys in TOML configuration (use Ansible Vault for production) |
+| `ssl_init_save_ca_control_node` | `true` | Keep the CA key in `ssl_init_local_dir` on the Ansible control node after the run |
+| `ssl_init_save_ca_controllers` | `false` | Keep the CA key and CA certificate in `/root/.config/linstor/ca` on every controller, readable by root only |
 | `ssl_init_no_log` | `true` | Hide the keystore and truststore passwords on the `openssl` and `keytool` command lines in task output; disable only for debugging, since it also hides their error output |
 | `ssl_init_https_port` | `3371` | HTTPS port for the LINSTOR REST API |
 | `ssl_init_satellite_port` | `3367` | SSL port for satellite communication |
@@ -73,7 +75,7 @@ When `ssl_init_generate_certs` is true, the role creates the following files on 
 
 | File | Purpose |
 |---|---|
-| `ca.key` | CA private key, never distributed to cluster nodes |
+| `ca.key` | CA private key, kept where `ssl_init_save_ca_control_node` and `ssl_init_save_ca_controllers` say |
 | `ca.crt` | CA certificate |
 | `<hostname>/node.key` | Per-node private key |
 | `<hostname>/node.crt` | CA-signed per-node certificate with SANs |
@@ -199,13 +201,33 @@ Set `linstor_ssl: true` in the inventory before the run, as for a standalone run
 It generates certificates, configures TOML files, updates node network interfaces to SSL, and restarts services.
 Use `--limit` for staged rollouts: the role detects which nodes still need SSL and only processes those.
 
+### Where the CA key is kept
+
+The role signs every certificate on the Ansible control node, and two variables set where the CA key stays after the run:
+
+| `ssl_init_save_ca_control_node` | `ssl_init_save_ca_controllers` | CA key after the run |
+|---|---|---|
+| `true` | `false` | In `ssl_init_local_dir` on the control node only, the default |
+| `true` | `true` | On the control node, and in `/root/.config/linstor/ca` on every controller |
+| `false` | `true` | On the controllers only |
+| `false` | `false` | Nowhere, so the role stops before it creates or signs anything |
+
+The controllers keep `ca.key` and `ca.crt` with mode `0600` in a directory with mode `0700`, both owned by root.
+The CA certificate, and the client certificate and key with mTLS, always stay in `ssl_init_local_dir`, because the `linstor-client.conf` on the control node names them.
+
+With `ssl_init_save_ca_control_node: false`, a run that has to sign a certificate copies the key from a controller to the control node, signs, and removes the key from the control node again, also when the run fails.
+The role removes the key from the control node only when a controller holds the same key.
+
+With `ssl_init_save_ca_controllers: false`, the role removes `/root/.config/linstor/ca` from the controllers, and only while the control node holds the key.
+
+A control node that lacks the key, such as a new or reinstalled one, gets it back from a controller that holds a copy, whatever the two variables say.
+Without a copy on any controller, a control node with the CA certificate but without its key cannot sign certificates, so the role stops with instructions instead of generating a key that does not match the certificate.
+
 ### Adding a new node
 
 When adding a node to an existing CA-secured cluster, run the role again.
-The CA key persists on the Ansible control node at `ssl_init_local_dir`.
 The role signs a new certificate for the new node without touching any running cluster node or affecting existing nodes.
-Run the role from the control node that holds the CA key.
-A control node with the CA certificate but without its key cannot sign certificates, so the role stops with instructions instead of generating a key that does not match the certificate.
+It takes the CA key from `ssl_init_local_dir` on the control node, or else from a controller that holds a copy, as [Where the CA key is kept](#where-the-ca-key-is-kept) describes.
 A control node that manages more than one cluster needs a separate `ssl_init_local_dir` for each cluster, so the clusters do not share or overwrite each other's CA.
 
 ## License

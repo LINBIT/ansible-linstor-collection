@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Check for the CA key on control node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/ca.key"
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+  register: _ssl_init_local_ca_key
+
+- name: Check for the CA key on the controllers
+  ansible.builtin.stat:
+    path: "{{ _ssl_init_controller_ca_dir }}/ca.key"
+  when: _ssl_init_local_ca_key.stat.exists
+  loop: "{{ groups['linstor_controllers'] }}"
+  delegate_to: "{{ item }}"
+  run_once: true  # noqa: run-once[task]
+  register: _ssl_init_controller_ca_keys
+
+# Only when a controller holds the same key, so the last copy is never removed
+- name: Remove the CA key from control node
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/ca.key"
+    state: absent
+  when:
+    - _ssl_init_local_ca_key.stat.exists
+    - _ssl_init_local_ca_key.stat.checksum in
+      (_ssl_init_controller_ca_keys.results | selectattr('stat', 'defined') | selectattr('stat.exists')
+       | map(attribute='stat.checksum') | list)
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]

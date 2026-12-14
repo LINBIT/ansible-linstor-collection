@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 ---
 # Generate a private CA on the Ansible control node.
-# The CA key never leaves the control node -- node certs are signed here
-# and only the signed cert + node key are pushed to managed nodes.
+# Node certs are signed here and only the signed cert + node key are pushed
+# to managed nodes.
 - name: Create local SSL directory on control node
   ansible.builtin.file:
     path: "{{ ssl_init_local_dir }}"
@@ -31,8 +31,9 @@
     fail_msg: >-
       {{ ssl_init_local_dir }}/ca.crt exists without its ca.key, so this
       control node cannot sign node certificates, and generating a new key
-      would not match the certificate. If the cluster already uses this CA,
-      copy ca.key from the control node that created it into
+      would not match the certificate. No controller holds a copy of the key
+      in {{ _ssl_init_controller_ca_dir }} either. If the cluster already
+      uses this CA, copy ca.key from the control node that created it into
       {{ ssl_init_local_dir }} and re-run. If SSL never finished on this
       cluster, remove {{ ssl_init_local_dir }} on this control node and
       {{ ssl_init_dir }} on {{ groups['linstor_controllers'][0] }}, then re-run.

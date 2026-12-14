@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    ssl_init - new ``ssl_init_save_ca_control_node`` (default ``true``) and
+    ``ssl_init_save_ca_controllers`` (default ``false``) options set where the CA key stays after
+    the run: in ``ssl_init_local_dir`` on the control node, in ``/root/.config/linstor/ca`` on
+    every controller, or both. Signing stays on the control node. With only the controller
+    copy, a run that signs a certificate copies the key to the control node and removes it again.
+    A control node that lacks the key gets it back from a controller that holds a copy. The role
+    stops when both options are false.

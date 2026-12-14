@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 ---
+_ssl_init_controller_ca_dir: /root/.config/linstor/ca
+
 # RFC 5480 section 4 pairs each curve with a digest of matching strength
 _ssl_init_curve_digests:
   prime256v1: sha256

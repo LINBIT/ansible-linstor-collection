@@ -18,6 +18,17 @@
     quiet: true
   run_once: true  # noqa: run-once[task]
 
+- name: Assert the CA key is saved on the control node or on the controllers
+  ansible.builtin.assert:
+    that: ssl_init_save_ca_control_node | bool or ssl_init_save_ca_controllers | bool
+    fail_msg: >-
+      ssl_init_save_ca_control_node and ssl_init_save_ca_controllers are both false, so the CA key
+      would not be saved, and no later run could sign a certificate for a new node.
+      Set at least one of them to true.
+    quiet: true
+  when: ssl_init_generate_certs | bool
+  run_once: true  # noqa: run-once[task]
+
 - name: Check the HA controller VIP
   ansible.builtin.include_role:
     name: linbit.linstor.ha_database
@@ -180,6 +191,22 @@
          (not ssl_init_https | bool or inventory_hostname not in groups['linstor_controllers'] or
           _ssl_init_https_keystore.rc | default(1) == 0) }}
 
-- name: Initialize SSL/TLS
-  ansible.builtin.include_tasks: initialize-ssl.yml
-  when: not (_ssl_init_already_configured | bool)
+- name: Fetch the CA key when the control node lacks it
+  ansible.builtin.include_tasks: fetch-ca-key.yml
+  when: ssl_init_generate_certs | bool
+
+- name: Initialize SSL/TLS and save the CA key
+  block:
+    - name: Initialize SSL/TLS
+      ansible.builtin.include_tasks: initialize-ssl.yml
+      when: not (_ssl_init_already_configured | bool)
+
+    - name: Save the CA key on the controllers
+      ansible.builtin.include_tasks: save-ca-key.yml
+      when: ssl_init_generate_certs | bool
+  always:
+    - name: Remove the CA key from the control node
+      ansible.builtin.include_tasks: remove-local-ca-key.yml
+      when:
+        - ssl_init_generate_certs | bool
+        - not (ssl_init_save_ca_control_node | bool)

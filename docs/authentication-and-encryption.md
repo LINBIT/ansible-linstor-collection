@@ -42,7 +42,8 @@ With `linstor_ssl_mtls: true` as well, the controller accepts REST API requests 
 The `ssl_init` role signs a client certificate and adds it to the LINSTOR client configuration on the nodes and the control node.
 The [`ssl-mtls.yaml`](../playbooks/examples/inventories/ssl-mtls.yaml) example cluster uses this combination.
 
-The `ssl_init` role keeps the CA key on the control node, in `ssl_init_local_dir`.
+The `ssl_init` role keeps the CA key on the control node, in `ssl_init_local_dir`, and with `ssl_init_save_ca_controllers: true` also on every controller.
+The [`ssl_init` README](../roles/ssl_init/README.md#where-the-ca-key-is-kept) describes both places.
 When you deploy more than one SSL cluster from one control node, give each cluster its own `ssl_init_local_dir`, as `ssl-mtls.yaml` does.
 
 ## Encrypting data at rest with LUKS

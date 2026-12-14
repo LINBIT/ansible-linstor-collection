@@ -124,6 +124,28 @@ argument_specs:
         default: linstor
         description:
           - Password for private keys in LINSTOR TOML configuration. Use Ansible Vault for production.
+      ssl_init_save_ca_control_node:
+        type: bool
+        default: true
+        description:
+          - Keep the CA key in O(ssl_init_local_dir) on the Ansible control node after the run.
+          - >-
+            When false, a run that has to sign a certificate copies the key from a controller,
+            signs on the control node, and removes the key from the control node again, also when
+            the run fails. The key is removed only when a controller holds the same key.
+          - The role stops when this option and O(ssl_init_save_ca_controllers) are both false,
+            because the CA key would not be saved.
+          - Not used when O(ssl_init_generate_certs) is false.
+      ssl_init_save_ca_controllers:
+        type: bool
+        default: false
+        description:
+          - Keep the CA key and CA certificate in C(/root/.config/linstor/ca) on every controller,
+            in a directory with mode C(0700) and files with mode C(0600), owned by root.
+          - A control node that lacks the CA key gets it back from a controller that holds a copy.
+          - When false, the role removes that directory from the controllers, and only while the
+            control node holds the key.
+          - Not used when O(ssl_init_generate_certs) is false.
       ssl_init_no_log:
         type: bool
         default: true

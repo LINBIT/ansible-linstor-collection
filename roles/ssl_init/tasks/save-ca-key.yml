@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Check for the CA key on control node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/ca.key"
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+  register: _ssl_init_local_ca_key
+
+- name: Save the CA key and certificate on the controllers
+  when:
+    - ssl_init_save_ca_controllers | bool
+    - _ssl_init_local_ca_key.stat.exists
+  block:
+    - name: Create the CA directory on the controllers
+      ansible.builtin.file:
+        path: "{{ _ssl_init_controller_ca_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      loop: "{{ groups['linstor_controllers'] }}"
+      delegate_to: "{{ item }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Copy the CA key and certificate to the controllers
+      ansible.builtin.copy:
+        src: "{{ ssl_init_local_dir }}/{{ item.1 }}"
+        dest: "{{ _ssl_init_controller_ca_dir }}/{{ item.1 }}"
+        owner: root
+        group: root
+        mode: '0600'
+      loop: "{{ groups['linstor_controllers'] | product(['ca.key', 'ca.crt']) | list }}"
+      loop_control:
+        label: "{{ item.0 }}: {{ item.1 }}"
+      delegate_to: "{{ item.0 }}"
+      run_once: true  # noqa: run-once[task]
+      no_log: true
+
+# Only with the key on the control node, so the last copy is never removed
+- name: Remove the CA key and certificate from the controllers
+  ansible.builtin.file:
+    path: "{{ _ssl_init_controller_ca_dir }}"
+    state: absent
+  when:
+    - not (ssl_init_save_ca_controllers | bool)
+    - _ssl_init_local_ca_key.stat.exists
+  loop: "{{ groups['linstor_controllers'] }}"
+  delegate_to: "{{ item }}"
+  run_once: true  # noqa: run-once[task]

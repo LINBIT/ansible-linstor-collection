@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Check for the CA key on control node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/ca.key"
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+  register: _ssl_init_local_ca_key
+
+- name: Check for the CA key on the controllers
+  ansible.builtin.stat:
+    path: "{{ _ssl_init_controller_ca_dir }}/ca.key"
+  when: not _ssl_init_local_ca_key.stat.exists or ssl_init_save_ca_controllers | bool
+  loop: "{{ groups['linstor_controllers'] }}"
+  delegate_to: "{{ item }}"
+  run_once: true  # noqa: run-once[task]
+  register: _ssl_init_controller_ca_keys
+
+- name: Fetch the CA key from a controller
+  when:
+    - not _ssl_init_local_ca_key.stat.exists
+    - _ssl_init_ca_key_holders | length > 0
+    - ssl_init_save_ca_control_node | bool
+      or ansible_play_hosts | map('extract', hostvars, '_ssl_init_already_configured') | map('bool') | reject | list | length > 0
+      or (ssl_init_save_ca_controllers | bool
+          and _ssl_init_ca_key_holders | length < groups['linstor_controllers'] | length)
+  vars:
+    _ssl_init_ca_key_holders: >-
+      {{ _ssl_init_controller_ca_keys.results | default([]) | selectattr('stat', 'defined')
+         | selectattr('stat.exists') | map(attribute='item') | list }}
+  block:
+    - name: Read the CA key on a controller
+      ansible.builtin.slurp:
+        src: "{{ _ssl_init_controller_ca_dir }}/ca.key"
+      delegate_to: "{{ _ssl_init_ca_key_holders | first | default(groups['linstor_controllers'][0]) }}"
+      run_once: true  # noqa: run-once[task]
+      register: _ssl_init_fetched_ca_key
+      no_log: true
+
+    - name: Create local SSL directory on control node
+      ansible.builtin.file:
+        path: "{{ ssl_init_local_dir }}"
+        state: directory
+        mode: '0700'
+      delegate_to: localhost
+      become: false
+      run_once: true  # noqa: run-once[task]
+
+    - name: Write the CA key on control node
+      ansible.builtin.copy:
+        content: "{{ _ssl_init_fetched_ca_key.content | b64decode }}"
+        dest: "{{ ssl_init_local_dir }}/ca.key"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      run_once: true  # noqa: run-once[task]
+      no_log: true

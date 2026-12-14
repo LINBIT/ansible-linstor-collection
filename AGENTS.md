@@ -59,6 +59,8 @@ The role patches the TOMLs and restarts services, and its handlers switch nodes 
 On a rerun, the role keeps a node's certificate when it covers every SAN in `_ssl_init_san` (`vars/main.yml`, checked with the `san_missing` filter) and, on a controller, `linstor.toml` has a `keystore =` line.
 Every other node gets a new certificate.
 A controller's SAN list holds every controller address and `linstor_ha_vip`, so a controller added later or a new VIP reissues the certificates.
+Signing always runs on the control node. `ssl_init_save_ca_control_node` and `ssl_init_save_ca_controllers` set where the CA key stays afterwards: `ssl_init_local_dir`, `/root/.config/linstor/ca` on every controller, or both.
+The role never removes the last copy: it deletes one side only while the other holds the key.
 
 ### `cluster_init`
 
