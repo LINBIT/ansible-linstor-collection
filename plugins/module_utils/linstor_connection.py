@@ -266,6 +266,28 @@ def compute_property_diff(current_props, desired_props, delete_props=None,
     return props_to_set, props_to_delete
 
 
+DRBD_CATEGORY_MAP = {
+    'resource': 'Resource',
+    'net': 'Net',
+    'disk': 'Disk',
+    'peer_device': 'PeerDevice',
+}
+
+
+def flatten_drbd_options(drbd_options):
+    """Convert nested drbd_options dict to flat DrbdOptions/ properties."""
+    flat = {}
+    if not drbd_options:
+        return flat
+    for category, options in drbd_options.items():
+        category_key = DRBD_CATEGORY_MAP.get(category, category.capitalize())
+        if options:
+            for key, value in options.items():
+                prop_key = 'DrbdOptions/%s/%s' % (category_key, key)
+                flat[prop_key] = linstor_prop_value(prop_key, value)
+    return flat
+
+
 def same_ip(a, b):
     """Compare two IP addresses by value, so different spellings of the same IPv6 address match."""
     try:
