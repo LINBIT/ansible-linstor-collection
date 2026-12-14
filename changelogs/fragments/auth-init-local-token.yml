@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    auth_init - with ``linstor_api_delegate`` set to a controller, the auth token is also saved in
+    ``linstor_client_config_file`` on the control node. It was saved only on the controllers, so
+    roles that read the token from that file, such as the ``linbit.linstor_integrations`` platform
+    roles, registered their storage without a token and LINSTOR answered ``Unauthorized``.
+breaking_changes:
+  - >-
+    client_install - ``client_install_local_config`` defaults to ``true`` also when
+    ``linstor_api_delegate`` is a cluster node, so ``client_install``, ``ssl_init``, ``auth_init``
+    and ``ha_database`` write the ``linstor-client.conf`` on the control node with a delegate too.
+    At the default path this replaces an existing ``~/.config/linstor/linstor-client.conf``,
+    including a controller list and auth token kept there by hand. Set
+    ``linstor_client_config_file`` to keep a file for each cluster, as the example inventories now
+    do, or ``client_install_local_config: false`` to write no ``linstor-client.conf`` on the
+    control node.

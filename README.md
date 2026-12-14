@@ -200,7 +200,7 @@ LINSTOR modules resolve the controller URI in this order (first match wins), sim
 6. Default: `linstor://localhost`
 
 On the control node, the `client_install` role writes `linstor_client_config_file` with the controller list, and the `ssl_init`, `auth_init` and `ha_database` roles add the SSL settings, the token and the controllers after an HA conversion.
-With `linstor_api_delegate` set to a cluster node, nothing is written on the control node, and the modules read root's client configuration on the delegate.
+With `linstor_api_delegate` set to a cluster node, the roles write the same file, and the modules read root's client configuration on the delegate.
 The [`client_install` README](roles/client_install/README.md#control-node-configuration) covers both cases.
 
 ## Using LINSTOR modules

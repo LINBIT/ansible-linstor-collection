@@ -61,9 +61,11 @@ Finally, run the playbook from that folder, for example for the LVM thin cluster
 ansible-playbook -i three-node-lvm-thin.yaml deploy_linstor.yml
 ```
 
-Every inventory sets `linstor_api_delegate` to the first controller, so the control node does not need `python-linstor` or a LINSTOR client configuration.
-Without the delegate, every cluster deployed from one control node shares one LINSTOR client configuration.
-The [Control node configuration](../../roles/client_install/README.md#control-node-configuration) section of the `client_install` README shows how to give each cluster its own.
+Every inventory sets `linstor_api_delegate` to the first controller, so the control node does not need `python-linstor`.
+Every inventory also sets `linstor_client_config_file` to a `linstor` folder beside the inventory, so each cluster keeps its own LINSTOR client configuration and auth token on the control node.
+Without that path, every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`, and each deployment replaces it.
+The folder holds the auth token, so keep it out of version control.
+The [Control node configuration](../../roles/client_install/README.md#control-node-configuration) section of the `client_install` README describes both settings.
 
 > [!TIP]
 > The playbook runs on `hosts: linstor_cluster`, a group that every example inventory defines.

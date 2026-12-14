@@ -7,13 +7,15 @@
 # Run after deploying with cluster_init_token_auth=true against LINSTOR 1.34.0 or later:
 #   ansible-playbook ./test_auth_token.yaml
 # Works with and without linstor_api_delegate: the REST probe and the module
-# calls run from the delegate, and test 3 runs only when it is localhost.
+# calls run from the delegate.
 #
 # Tests:
 #   1. Satellite token file was distributed to every satellite
 #   2. REST API rejects unauthenticated requests (401)
-#   3. Control node linstor-client.conf carries an auth-token (localhost
-#      delegate only)
+#   3. Control node linstor-client.conf carries an auth-token, the same one
+#      as the first controller when linstor_api_delegate is a cluster node
+#      (skipped when client_install_local_config or
+#      auth_init_save_control_node is false)
 #   4. LINSTOR controller module reaches the API with the saved token
 #   5. Token authentication is enabled in the controller properties
 #   6. A user token exists in the token list
@@ -57,6 +59,13 @@
   hosts: linstor_controllers[0]
   any_errors_fatal: true
   gather_facts: false
+  vars:
+    _control_node_token_saved: >-
+      {{ client_install_local_config | default(true) | bool
+         and auth_init_save_control_node | default(true) | bool }}
+    _control_node_token: >-
+      {{ (_client_conf.content | default('') | b64decode | community.general.from_ini)
+         .get('global', {}).get('auth-token', '') }}
 
   tasks:
     # =================================================================
@@ -92,19 +101,44 @@
     - name: Read linstor-client.conf on control node
       ansible.builtin.slurp:
         src: "{{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }}"
-      when: linstor_api_delegate | default('localhost') == 'localhost'
+      when: _control_node_token_saved
       delegate_to: localhost
       register: _client_conf
+      no_log: true
 
     - name: Assert linstor-client.conf carries an auth-token
       ansible.builtin.assert:
         that:
-          - "'auth-token' in (_client_conf.content | b64decode)"
+          - _control_node_token | length > 0
         fail_msg: >-
           {{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }} has no auth-token entry.
           auth_init may not have saved the token to the control node config.
         quiet: true
-      when: linstor_api_delegate | default('localhost') == 'localhost'
+      when: _control_node_token_saved
+
+    - name: Read root's linstor-client.conf on the first controller
+      ansible.builtin.slurp:
+        src: /root/.config/linstor/linstor-client.conf
+      when:
+        - _control_node_token_saved
+        - auth_init_save_controllers | default(true) | bool
+        - linstor_api_delegate | default('localhost') != 'localhost'
+      become: true
+      register: _controller_conf
+      no_log: true
+
+    - name: Assert the control node token equals the token on the first controller
+      ansible.builtin.assert:
+        that:
+          - _control_node_token == _controller_token
+        fail_msg: >-
+          The auth-token in {{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }}
+          differs from the one in /root/.config/linstor/linstor-client.conf on {{ inventory_hostname }}.
+        quiet: true
+      vars:
+        _controller_token: >-
+          {{ (_controller_conf.content | b64decode | community.general.from_ini).get('global', {}).get('auth-token', '') }}
+      when: _controller_conf.content is defined
 
     # =================================================================
     # Module connectivity: API reachable with the saved token

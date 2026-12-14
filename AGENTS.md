@@ -4,10 +4,11 @@
 
 To deploy a cluster with this collection, start from the [Quick start](playbooks/examples/README.md) and its example clusters in `playbooks/examples/`.
 
-The LINSTOR client keeps one configuration per user, so every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`.
+The LINSTOR client keeps one configuration per user, so by default every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`.
 
-To deploy more than one cluster from the same control node, delegate the LINSTOR API calls to the first controller, as the examples do, or give each cluster its own folder.
-The [`client_install` README](roles/client_install/README.md#control-node-configuration) describes both options.
+To deploy more than one cluster from the same control node, give each cluster its own folder and `linstor_client_config_file`, as the examples do.
+Delegating the LINSTOR API calls with `linstor_api_delegate` only decides where the module calls run: the roles write the control node file either way.
+The [`client_install` README](roles/client_install/README.md#control-node-configuration) describes both settings.
 
 For SSL, mTLS, or turning token authentication off, follow the supported combinations in [Authentication and encryption](docs/authentication-and-encryption.md).
 

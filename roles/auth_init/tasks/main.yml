@@ -12,7 +12,36 @@
 # Client certificates already authenticate REST API clients on an mTLS cluster
 - name: Initialize token authentication unless the cluster uses mTLS
   when: not (linstor_ssl | default(false) | bool and linstor_ssl_mtls | default(false) | bool)
+  vars:
+    _auth_init_saves_nothing: >-
+      {{ not ((auth_init_save_control_node | bool and client_install_local_config | default(true) | bool)
+              or auth_init_save_controllers | bool) }}
   block:
+    # LINSTOR shows the first user token only once, so a token that isn't saved is lost
+    - name: Check whether initializing would create a token that isn't saved
+      linbit.linstor.auth_init:
+        description: "{{ auth_init_description }}"
+        no_https: "{{ auth_init_no_https | bool }}"
+      delegate_to: "{{ linstor_api_delegate }}"
+      environment:
+        LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+      run_once: true  # noqa: run-once[task]
+      check_mode: true
+      register: _auth_init_dry_run
+      when: _auth_init_saves_nothing | bool
+
+    - name: Refuse to create a token that isn't saved
+      ansible.builtin.assert:
+        that: not (_auth_init_dry_run.changed | default(false))
+        fail_msg: >-
+          auth_init would enable token authentication and create the first user token,
+          but auth_init_save_control_node (or client_install_local_config) and
+          auth_init_save_controllers are both false, so the token would not be saved, and
+          LINSTOR shows it only once. Set at least one of them to true.
+        quiet: true
+      run_once: true  # noqa: run-once[task]
+      when: _auth_init_saves_nothing | bool
+
     # The module gates on the controller's running version (REST API) and skips
     # cleanly on controllers older than 1.34.0
     - name: Initialize LINSTOR token authentication

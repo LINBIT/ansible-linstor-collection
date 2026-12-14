@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    auth_init - refuses to enable token authentication when neither the control node nor the
+    controllers would save the new user token, that is with ``auth_init_save_controllers`` false
+    and ``auth_init_save_control_node`` or ``client_install_local_config`` false. LINSTOR shows the
+    first user token only once, so such a run lost it and later API calls failed with 401. Reruns
+    on a cluster that already has token authentication are not affected.

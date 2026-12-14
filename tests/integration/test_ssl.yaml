@@ -6,13 +6,12 @@
 # Run after deploying with linstor_ssl=true:
 #   ansible-playbook ./test_ssl.yaml -e linstor_ssl=true
 # Works with and without linstor_api_delegate: the port probes and the module
-# calls run from the delegate, and test 3 runs only when it is localhost.
+# calls run from the delegate.
 #
 # Tests:
 #   1. CA private key did not leak to managed nodes
 #   2. SSL ports are listening (3371 controller, 3367 satellites)
-#   3. Control node linstor-client.conf uses linstor+ssl:// (localhost
-#      delegate only)
+#   3. Control node linstor-client.conf uses linstor+ssl://
 #   4. CA cert is present on the control node
 #   5. LINSTOR controller module reachable over HTTPS (validates delegation)
 #   6. Satellite nodes are idempotent in LINSTOR over HTTPS (validates delegation)
@@ -79,6 +78,7 @@
         executable: /bin/bash
       register: _node_keystore_fp
       changed_when: false
+      no_log: true
 
     - name: Assert keystore cert matches cert on disk
       ansible.builtin.assert:
@@ -159,9 +159,10 @@
     - name: Read linstor-client.conf on control node
       ansible.builtin.slurp:
         src: "{{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }}"
-      when: linstor_api_delegate | default('localhost') == 'localhost'
       delegate_to: localhost
       register: _client_conf
+      when: client_install_local_config | default(true) | bool
+      no_log: true
 
     - name: Assert linstor-client.conf uses linstor+ssl:// scheme
       ansible.builtin.assert:
@@ -171,7 +172,7 @@
           {{ linstor_client_config_file | default('~/.config/linstor/linstor-client.conf') }} does not contain linstor+ssl://.
           ssl_init may not have written the control node client config.
         quiet: true
-      when: linstor_api_delegate | default('localhost') == 'localhost'
+      when: client_install_local_config | default(true) | bool
 
     # =================================================================
     # Control node: CA cert present at ssl_init_local_dir

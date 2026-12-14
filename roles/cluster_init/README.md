@@ -119,7 +119,7 @@ Full deployment with SSL/TLS encryption and client certificate authentication (m
 ```
 
 This encrypts the REST API (HTTPS on port 3371) and all controller-to-satellite connections (SSL on port 3367).
-REST API clients authenticate with client certificates that `ssl_init` signs, which the role adds to the LINSTOR client configuration on every node, and on the control node unless `linstor_api_delegate` names a cluster node.
+REST API clients authenticate with client certificates that `ssl_init` signs, which the role adds to the LINSTOR client configuration on every node and on the control node.
 See the `ssl_init` role README for additional variables such as certificate parameters and passwords.
 
 To use the LINBIT public repo instead of the customer portal (for example, on Proxmox):

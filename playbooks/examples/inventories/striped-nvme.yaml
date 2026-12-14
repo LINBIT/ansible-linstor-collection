@@ -43,8 +43,12 @@ linstor_cluster:
 
 all:
   vars:
-    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    # Run the LINSTOR API calls on the first controller over SSH, helpful when there is no access to ports 3370 and 3371
+    # Refer to docs/control-node.md in the linbit.linstor collection for more information
     linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
+
+    # Keep this cluster's client configuration and auth token in its own folder, apart from other clusters
+    linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
 
     # With several devices and no lv_create_options, the role stripes the thin pool across them (-i 3 -I 64)
     linstor_storage_pools:

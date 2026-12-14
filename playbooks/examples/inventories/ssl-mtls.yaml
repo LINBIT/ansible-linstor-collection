@@ -39,13 +39,15 @@ linstor_cluster:
 
 all:
   vars:
-    # Run the LINSTOR API calls on the first controller, so the control node does not need python-linstor or a client config
+    # Run the LINSTOR API calls on the first controller over SSH, helpful when there is no access to ports 3370 and 3371
+    # Refer to docs/control-node.md in the linbit.linstor collection for more information
     linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
 
     linstor_ssl: true
     linstor_ssl_mtls: true
 
-    # Keep this cluster's CA and certificates in its own folder, apart from other SSL clusters
+    # Keep this cluster's client configuration, CA and certificates in its own folder, apart from other clusters
+    linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
     ssl_init_local_dir: "{{ inventory_dir }}/linstor/ssl"
 
     linstor_storage_pools:
