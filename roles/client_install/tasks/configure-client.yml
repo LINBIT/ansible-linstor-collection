@@ -17,3 +17,6 @@
     owner: root
     group: root
     mode: '0644'
+  # World-readable, so never with the token, even when the inventory sets one
+  vars:
+    linstor_client_auth_token: ""

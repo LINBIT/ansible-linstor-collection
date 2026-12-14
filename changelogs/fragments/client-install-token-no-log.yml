@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    client_install - the tasks that write the ``linstor-client.conf`` with the auth token, on the
+    control node and in root's home on the controllers, no longer print the token with ``--diff``.
+  - >-
+    client_install - the system-wide ``/etc/linstor/linstor-client.conf``, mode ``0644``, no longer
+    carries ``linstor_client_auth_token`` when the inventory sets it, so local users on the nodes
+    cannot read the token.

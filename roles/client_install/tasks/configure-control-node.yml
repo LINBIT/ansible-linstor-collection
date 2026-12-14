@@ -59,3 +59,4 @@
       delegate_to: localhost
       become: false
       run_once: true  # noqa: run-once[task]
+      no_log: true
