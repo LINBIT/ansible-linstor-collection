@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ssl_init - the tasks that copy the node and client private keys to the nodes and edit
+    ``linstor.toml`` and ``linstor_satellite.toml`` no longer print the keys, the keystore,
+    truststore and key passwords, or the rest of ``linstor.toml`` with ``--diff``.
+  - >-
+    ssl_init - the ``openssl`` and ``keytool`` commands that build the keystores and truststores no
+    longer print the keystore and truststore passwords from their command lines. Set the new
+    ``ssl_init_no_log`` option to ``false`` to see the output of those commands when debugging.

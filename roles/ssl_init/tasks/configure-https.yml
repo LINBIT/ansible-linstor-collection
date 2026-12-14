@@ -7,6 +7,7 @@
     marker: "# {mark} ANSIBLE MANAGED HTTPS BLOCK"
     state: absent
   when: ansible_check_mode is not defined or not ansible_check_mode
+  no_log: true
   notify: ssl_controller_changed
 
 # Use ini_file to set keys under the existing [https] section.
@@ -18,6 +19,7 @@
     option: keystore
     value: '"{{ ssl_init_dir }}/keystore.jks"'
     mode: '0640'
+  no_log: true
   notify: ssl_controller_changed
 
 - name: Set HTTPS keystore password in linstor.toml
@@ -27,6 +29,7 @@
     option: keystore_password
     value: '"{{ ssl_init_keystore_password }}"'
     mode: '0640'
+  no_log: true
   notify: ssl_controller_changed
 
 - name: Set HTTPS truststore path in linstor.toml
@@ -37,6 +40,7 @@
     value: '"{{ ssl_init_dir }}/truststore_client.jks"'
     mode: '0640'
   when: ssl_init_https_mtls | bool
+  no_log: true
   notify: ssl_controller_changed
 
 - name: Set HTTPS truststore password in linstor.toml
@@ -47,4 +51,5 @@
     value: '"{{ ssl_init_truststore_password }}"'
     mode: '0640'
   when: ssl_init_https_mtls | bool
+  no_log: true
   notify: ssl_controller_changed

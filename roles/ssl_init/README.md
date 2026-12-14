@@ -58,6 +58,7 @@ Java `keytool` must be available on all cluster nodes (installed by the `linstor
 | `ssl_init_keystore_password` | `linstor` | Password for Java keystores (use Ansible Vault for production) |
 | `ssl_init_truststore_password` | `linstor` | Password for Java truststores (use Ansible Vault for production) |
 | `ssl_init_key_password` | `linstor` | Password for private keys in TOML configuration (use Ansible Vault for production) |
+| `ssl_init_no_log` | `true` | Hide the keystore and truststore passwords on the `openssl` and `keytool` command lines in task output; disable only for debugging, since it also hides their error output |
 | `ssl_init_https_port` | `3371` | HTTPS port for the LINSTOR REST API |
 | `ssl_init_satellite_port` | `3367` | SSL port for satellite communication |
 | `ssl_init_satellite_protocol` | `TLSv1.3` | TLS protocol version for satellite SSL |

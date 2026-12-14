@@ -31,6 +31,9 @@ ssl_init_keystore_password: linstor
 ssl_init_truststore_password: linstor
 ssl_init_key_password: linstor
 
+# Hide the passwords on the keytool and openssl command lines in task output. Disable only for debugging.
+ssl_init_no_log: true
+
 # HTTPS settings
 ssl_init_https_port: 3371
 

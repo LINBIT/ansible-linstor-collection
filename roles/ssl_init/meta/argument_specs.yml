@@ -101,6 +101,14 @@ argument_specs:
         default: /etc/linstor/ssl
         description:
           - Directory for SSL keystores and certificates.
+      ssl_init_local_dir:
+        type: path
+        description:
+          - Directory on the Ansible control node for the CA key, the CA certificate, and the signed
+            client and node certificates.
+          - Defaults to C(~/.config/linstor/ssl) of the user running Ansible.
+          - The role writes this directory on the control node also when O(linstor_api_delegate) is a
+            cluster node.
       ssl_init_keystore_password:
         type: str
         default: linstor
@@ -116,6 +124,12 @@ argument_specs:
         default: linstor
         description:
           - Password for private keys in LINSTOR TOML configuration. Use Ansible Vault for production.
+      ssl_init_no_log:
+        type: bool
+        default: true
+        description:
+          - Hide the keystore and truststore passwords that the C(openssl) and C(keytool) commands take on their command lines.
+          - Disable only for debugging, since it also hides the error output of those commands.
       ssl_init_https_port:
         type: int
         default: 3371

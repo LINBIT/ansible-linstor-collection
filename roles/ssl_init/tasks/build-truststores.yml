@@ -31,6 +31,7 @@
     executable: /bin/bash
     creates: "{{ ssl_init_dir }}/certificates.jks"
   register: _ssl_init_truststore
+  no_log: "{{ ssl_init_no_log | bool }}"
   notify:
     - ssl_controller_changed
     - ssl_satellite_changed
