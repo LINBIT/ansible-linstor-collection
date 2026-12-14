@@ -24,7 +24,8 @@ ssl_init_cert_c: ""
 ssl_init_dir: /etc/linstor/ssl
 # Local directory on the Ansible control node for the CA key, CA cert, and
 # signed node certs. Persists across runs so new nodes can be signed later.
-ssl_init_local_dir: "{{ lookup('env', 'HOME') }}/.config/linstor/ssl"
+# Beside the control node client config, so a per-cluster config file keeps the CA apart too
+ssl_init_local_dir: "{{ (linstor_client_config_file | default(lookup('env', 'HOME') ~ '/.config/linstor/linstor-client.conf') | dirname) ~ '/ssl' }}"
 
 # Keep the CA key on the control node, in ssl_init_local_dir, after the run
 ssl_init_save_ca_control_node: true

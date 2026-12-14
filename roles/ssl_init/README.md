@@ -54,7 +54,7 @@ Java `keytool` must be available on all cluster nodes (installed by the `linstor
 | `ssl_init_cert_o` | `""` | Organization for the certificate DN |
 | `ssl_init_cert_c` | `""` | Country code for the certificate DN |
 | `ssl_init_dir` | `/etc/linstor/ssl` | Directory for SSL keystores and certificates on cluster nodes |
-| `ssl_init_local_dir` | `~/.config/linstor/ssl` | Directory on the Ansible control node for the CA key, CA cert, and signed per-node certs; persists across runs so new nodes can be signed without touching the cluster |
+| `ssl_init_local_dir` | `ssl` folder beside `linstor_client_config_file` (`~/.config/linstor/ssl`) | Directory on the Ansible control node for the CA key, CA cert, and signed per-node certs; persists across runs so new nodes can be signed without touching the cluster; follows the per-cluster `linstor_client_config_file`, so each cluster keeps its own CA |
 | `ssl_init_keystore_password` | `linstor` | Password for Java keystores (use Ansible Vault for production) |
 | `ssl_init_truststore_password` | `linstor` | Password for Java truststores (use Ansible Vault for production) |
 | `ssl_init_key_password` | `linstor` | Password for private keys in TOML configuration (use Ansible Vault for production) |
@@ -228,7 +228,7 @@ Without a copy on any controller, a control node with the CA certificate but wit
 When adding a node to an existing CA-secured cluster, run the role again.
 The role signs a new certificate for the new node without touching any running cluster node or affecting existing nodes.
 It takes the CA key from `ssl_init_local_dir` on the control node, or else from a controller that holds a copy, as [Where the CA key is kept](#where-the-ca-key-is-kept) describes.
-A control node that manages more than one cluster needs a separate `ssl_init_local_dir` for each cluster, so the clusters do not share or overwrite each other's CA.
+A control node that manages more than one cluster needs a separate `linstor_client_config_file` for each cluster, which also gives each cluster its own `ssl_init_local_dir`, so the clusters do not share or overwrite each other's CA.
 
 ## License
 

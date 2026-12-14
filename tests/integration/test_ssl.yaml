@@ -27,6 +27,10 @@
   any_errors_fatal: true
   become: true
   gather_facts: false
+  vars:
+    _ssl_local_dir: >-
+      {{ ssl_init_local_dir | default((linstor_client_config_file
+         | default(lookup('env', 'HOME') ~ '/.config/linstor/linstor-client.conf') | dirname) ~ '/ssl') }}
 
   tasks:
     - name: Check for CA key on managed node
@@ -43,7 +47,7 @@
 
     - name: Check for the CA key on control node
       ansible.builtin.stat:
-        path: "{{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.key"
+        path: "{{ _ssl_local_dir }}/ca.key"
       delegate_to: localhost
       become: false
       run_once: true  # noqa: run-once[task]
@@ -54,7 +58,7 @@
         that:
           - _local_ca_key_stat.stat.exists == (ssl_init_save_ca_control_node | default(true) | bool)
         fail_msg: >-
-          {{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.key
+          {{ _ssl_local_dir }}/ca.key
           {{ 'exists' if _local_ca_key_stat.stat.exists else 'is missing' }} with
           ssl_init_save_ca_control_node {{ ssl_init_save_ca_control_node | default(true) | bool }}.
         quiet: true
@@ -161,6 +165,10 @@
   hosts: linstor_controllers[0]
   any_errors_fatal: true
   gather_facts: false
+  vars:
+    _ssl_local_dir: >-
+      {{ ssl_init_local_dir | default((linstor_client_config_file
+         | default(lookup('env', 'HOME') ~ '/.config/linstor/linstor-client.conf') | dirname) ~ '/ssl') }}
 
   tasks:
     # =================================================================
@@ -227,7 +235,7 @@
     # =================================================================
     - name: Check CA cert on control node
       ansible.builtin.stat:
-        path: "{{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.crt"
+        path: "{{ _ssl_local_dir }}/ca.crt"
       delegate_to: localhost
       register: _ca_crt_stat
 
@@ -236,7 +244,7 @@
         that:
           - _ca_crt_stat.stat.exists
         fail_msg: >-
-          CA cert not found at {{ ssl_init_local_dir | default('~/.config/linstor/ssl') }}/ca.crt.
+          CA cert not found at {{ _ssl_local_dir }}/ca.crt.
         quiet: true
 
     # =================================================================

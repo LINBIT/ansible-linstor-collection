@@ -38,7 +38,9 @@
   become: true
   gather_facts: false
   vars:
-    _local_dir: "{{ ssl_init_local_dir | default(lookup('env', 'HOME') ~ '/.config/linstor/ssl') }}/{{ inventory_hostname }}"
+    _local_dir: >-
+      {{ ssl_init_local_dir | default((linstor_client_config_file
+         | default(lookup('env', 'HOME') ~ '/.config/linstor/linstor-client.conf') | dirname) ~ '/ssl') }}/{{ inventory_hostname }}
     _bogus_ip: "198.51.100.99"
 
   pre_tasks:
@@ -209,7 +211,9 @@
   become: true
   gather_facts: false
   vars:
-    _local_dir: "{{ ssl_init_local_dir | default(lookup('env', 'HOME') ~ '/.config/linstor/ssl') }}/{{ inventory_hostname }}"
+    _local_dir: >-
+      {{ ssl_init_local_dir | default((linstor_client_config_file
+         | default(lookup('env', 'HOME') ~ '/.config/linstor/linstor-client.conf') | dirname) ~ '/ssl') }}/{{ inventory_hostname }}
 
   pre_tasks:
     - name: Pre-gather controller service facts via delegation

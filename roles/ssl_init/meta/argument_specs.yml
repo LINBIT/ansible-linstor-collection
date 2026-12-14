@@ -106,7 +106,10 @@ argument_specs:
         description:
           - Directory on the Ansible control node for the CA key, the CA certificate, and the signed
             client and node certificates.
-          - Defaults to C(~/.config/linstor/ssl) of the user running Ansible.
+          - >-
+            Defaults to the C(ssl) folder beside C(linstor_client_config_file), so a separate client
+            configuration for each cluster also keeps each cluster's CA apart. With the default client
+            configuration, that is C(~/.config/linstor/ssl) of the user running Ansible.
           - The role writes this directory on the control node also when O(linstor_api_delegate) is a
             cluster node.
       ssl_init_keystore_password:

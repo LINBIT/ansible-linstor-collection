@@ -51,9 +51,9 @@ To keep the clusters apart, give each one a folder of its own beside its invento
 all:
   vars:
     linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
-    ssl_init_local_dir: "{{ inventory_dir }}/linstor/ssl"
 ```
 
+The `ssl_init` role keeps the cluster's CA and certificates in the `ssl` folder beside that file.
 The folder holds the auth token and, with SSL, the CA key, so keep it out of version control.
 The [Control node configuration](../roles/client_install/README.md#control-node-configuration) section of the `client_install` README describes both settings in detail.
 

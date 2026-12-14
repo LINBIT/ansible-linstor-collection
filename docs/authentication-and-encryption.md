@@ -44,7 +44,7 @@ The [`ssl-mtls.yaml`](../playbooks/examples/inventories/ssl-mtls.yaml) example c
 
 The `ssl_init` role keeps the CA key on the control node, in `ssl_init_local_dir`, and with `ssl_init_save_ca_controllers: true` also on every controller.
 The [`ssl_init` README](../roles/ssl_init/README.md#where-the-ca-key-is-kept) describes both places.
-When you deploy more than one cluster from one control node, give each its own `ssl_init_local_dir`, as [Several clusters from one control node](control-node.md#several-clusters-from-one-control-node) describes.
+The CA folder follows `linstor_client_config_file`, so a separate client configuration for each cluster, as [Several clusters from one control node](control-node.md#several-clusters-from-one-control-node) describes, also keeps each cluster's CA apart.
 
 ## Encrypting data at rest with LUKS
 

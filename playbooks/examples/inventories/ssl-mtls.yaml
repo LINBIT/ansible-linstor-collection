@@ -48,7 +48,6 @@ all:
 
     # Keep this cluster's client configuration, CA and certificates in its own folder, apart from other clusters
     linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
-    ssl_init_local_dir: "{{ inventory_dir }}/linstor/ssl"
 
     linstor_storage_pools:
       - name: sp-lvm-thin

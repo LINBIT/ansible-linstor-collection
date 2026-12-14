@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+---
+breaking_changes:
+  - >-
+    ssl_init - ``ssl_init_local_dir`` now defaults to the ``ssl`` folder beside
+    ``linstor_client_config_file``, so one per-cluster path keeps both the client
+    configuration and the CA apart. With the default client configuration the
+    folder stays ``~/.config/linstor/ssl``. An inventory that set
+    ``linstor_client_config_file`` to its own path but left ``ssl_init_local_dir``
+    at the default must set ``ssl_init_local_dir: ~/.config/linstor/ssl``
+    explicitly, or the next run finds no CA key there and generates a new CA.
