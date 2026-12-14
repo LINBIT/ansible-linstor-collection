@@ -32,7 +32,12 @@ The smallest LINSTOR cluster is a "2.5-node" cluster: two nodes with storage, an
 
 The control node needs `ansible-core` 2.16 or newer and SSH access to every node as root or as a user with sudo.
 The nodes need Python 3.
-Configure the addresses of each host on its node first, because the roles do not configure network interfaces.
+
+Before the first run, it is recommended to:
+
+- Update every node, for example with `dnf update`, `apt full-upgrade` or `zypper update`, depending on your environment. Reboot after updates to boot into the newest default Linux kernel. This is helpful later when installing DRBD with the [`linbit.drbd.drbd_install`](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/drbd_install) role, which builds or installs the DRBD kernel module for the currently running kernel on each node.
+- Configure DNS or `/etc/hosts` on every node, so that each node can reach the others by name.
+- Configure the networking you need on each host. The LINSTOR roles do not set up network interfaces, but configure LINSTOR to use the available networks.
 
 First, install the collections with the `requirements.yml` from [Installation](../../README.md#installation).
 
@@ -61,7 +66,7 @@ Finally, run the playbook from that folder, for example for the LVM thin cluster
 ansible-playbook -i three-node-lvm-thin.yaml deploy_linstor.yml
 ```
 
-Every inventory sets `linstor_api_delegate` to the first controller, so the control node does not need `python-linstor`.
+Every inventory sets `linstor_api_delegate` to the first controller, so the control node does not need `python-linstor` and reaches the cluster over SSH alone, as [Reaching the cluster](../../docs/control-node.md#reaching-the-cluster) explains.
 Every inventory also sets `linstor_client_config_file` to a `linstor` folder beside the inventory, so each cluster keeps its own LINSTOR client configuration and auth token on the control node.
 Without that path, every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`, and each deployment replaces it.
 The folder holds the auth token, so keep it out of version control.

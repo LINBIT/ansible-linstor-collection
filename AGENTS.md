@@ -4,11 +4,8 @@
 
 To deploy a cluster with this collection, start from the [Quick start](playbooks/examples/README.md) and its example clusters in `playbooks/examples/`.
 
-The LINSTOR client keeps one configuration per user, so by default every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`.
-
-To deploy more than one cluster from the same control node, give each cluster its own folder and `linstor_client_config_file`, as the examples do.
+The [Control node](docs/control-node.md) page covers every Ansible control node setup: SSH-only access through a bastion host or a VPN, `linstor_api_delegate`, several clusters from one control node, and running Ansible from a cluster node.
 Delegating the LINSTOR API calls with `linstor_api_delegate` only decides where the module calls run: the roles write the control node file either way.
-The [`client_install` README](roles/client_install/README.md#control-node-configuration) describes both settings.
 
 For SSL, mTLS, or turning token authentication off, follow the supported combinations in [Authentication and encryption](docs/authentication-and-encryption.md).
 

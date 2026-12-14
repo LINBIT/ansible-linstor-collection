@@ -128,6 +128,12 @@ Most module tasks should use `run_once: true` or a single-host play. See [Using 
 | `controller_env` | Build a comma-joined `LS_CONTROLLERS` URI string from the `linstor_controllers` inventory group, reading `linstor_ssl` from the play context |
 | `group_addresses` | Return a list of LINSTOR addresses for all hosts in a given inventory group |
 
+## Control node
+
+By default, the `linbit.linstor` modules run on the Ansible control node and connect to the LINSTOR controller service REST API on port 3370, or port 3371 with HTTPS.
+When the control node cannot reach the LINSTOR controller service on these ports, set `linstor_api_delegate` to a LINSTOR controller node, so the modules fall back to making their API calls over SSH.
+The [Control node](docs/control-node.md) page covers reaching the cluster, several clusters from one control node, and running Ansible from a LINSTOR cluster node.
+
 ## Authentication and encryption
 
 Token authentication is on by default.

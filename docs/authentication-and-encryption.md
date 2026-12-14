@@ -44,7 +44,7 @@ The [`ssl-mtls.yaml`](../playbooks/examples/inventories/ssl-mtls.yaml) example c
 
 The `ssl_init` role keeps the CA key on the control node, in `ssl_init_local_dir`, and with `ssl_init_save_ca_controllers: true` also on every controller.
 The [`ssl_init` README](../roles/ssl_init/README.md#where-the-ca-key-is-kept) describes both places.
-When you deploy more than one SSL cluster from one control node, give each cluster its own `ssl_init_local_dir`, as `ssl-mtls.yaml` does.
+When you deploy more than one cluster from one control node, give each its own `ssl_init_local_dir`, as [Several clusters from one control node](control-node.md#several-clusters-from-one-control-node) describes.
 
 ## Encrypting data at rest with LUKS
 
