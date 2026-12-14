@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 ---
-# Might be redundant in the future if packaging changes?
-# https://gitlab.at.linbit.com/linstor/linstor-client/-/issues/93
+# The linstor-client package does not create /etc/linstor
 - name: Create /etc/linstor directory
   ansible.builtin.file:
     path: /etc/linstor
