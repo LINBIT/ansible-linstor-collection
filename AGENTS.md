@@ -125,6 +125,8 @@ A remote `linstor_api_delegate` keeps the play's become so it can read the token
 - **`net_interface_list()` return value**: a Python `list` of `ApiCallResponse` (`RESTMessageResponse`) objects, not a wrapper with `.nodes` or similar.
   Read fields through the public `.data_v1` accessor, a dict like `{'name': ..., 'address': ..., 'satellite_port': ..., 'satellite_encryption_type': ..., 'is_active': ...}`.
   `for x in r: x.name` does not work. Use `for x in r: x.data_v1['name']`.
+- **`data_v0` is the legacy CLI output format**: read the object accessors or `data_v1`, never `data_v0`.
+  `NodeConnection.data_v0` prints debug lines to stdout. On responses without their own accessors, such as the backup list, `data_v1` is the raw REST JSON, where the `linstor` field is a map keyed by backup ID.
 - **Auth token API quirks** (they drive the `auth_token` and `auth_token_info` module design):
   Token descriptions are not unique, so manage existing tokens by numeric ID, not description.
   Creating a token is event-style: the raw token comes back once, in `replies[0].object_refs['token']`.

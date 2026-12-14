@@ -161,8 +161,9 @@ resource:
   type: str
   returned: when supplied
 backups:
-  description: List of backup entries from the remote.
+  description: List of backup entries from the remote, each with its C(id).
   type: list
+  elements: dict
   returned: when kind=list or kind=query
 backup_info:
   description: Backup detail information including sizes and storage pools.
@@ -190,8 +191,8 @@ def _list_backups(lin, params):
     if params.get('snap_name'):
         kwargs['snap_name'] = params['snap_name']
     result = lin.backup_list(**kwargs)
-    if result and hasattr(result[0], 'data_v0'):
-        return result[0].data_v0.get('linstor', [])
+    if result and hasattr(result[0], 'data_v1'):
+        return list((result[0].data_v1.get('linstor') or {}).values())
     return []
 
 
@@ -208,8 +209,8 @@ def _backup_info(lin, params):
     if params.get('snap_name'):
         kwargs['snap_name'] = params['snap_name']
     result = lin.backup_info(**kwargs)
-    if result and hasattr(result[0], 'data_v0'):
-        return result[0].data_v0
+    if result and hasattr(result[0], 'data_v1'):
+        return result[0].data_v1
     return {}
 
 
@@ -225,8 +226,8 @@ def _backup_queue(lin, params):
     if params.get('resource'):
         kwargs['rscs'] = [params['resource']]
     result = lin.backup_queue_list(**kwargs)
-    if result and hasattr(result[0], 'data_v0'):
-        return result[0].data_v0
+    if result and hasattr(result[0], 'data_v1'):
+        return result[0].data_v1
     return {}
 
 
