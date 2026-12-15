@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    cluster_init - the new ``cluster_init_network_check`` option, off by default, checks before
+    anything is installed that each node has the address ``cluster_membership`` registers and its
+    ``replication_ip``, that no two nodes share one, and stops the play when one is missing,
+    shared, or set with a prefix length or a zone index. The new ``linbit.linstor.network_check``
+    playbook runs the same check on its own.
+  - >-
+    cluster_init - the new ``cluster_init_network_check_subnets`` option, off by default, adds a
+    strict check to ``cluster_init_network_check`` for nodes that are not routed: one subnet and
+    prefix length for the registration addresses of all nodes, and one for their
+    ``replication_ip`` addresses.

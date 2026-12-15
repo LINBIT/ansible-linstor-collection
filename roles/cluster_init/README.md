@@ -1,8 +1,9 @@
 # cluster_init
 
 Deploy a complete LINSTOR cluster with a single role call.
-The role includes the following roles in order:
+The role runs these steps in order:
 
+1. A check that each node has the addresses LINSTOR and DRBD use (when `cluster_init_network_check: true`), see [Address check](#address-check)
 1. `linbit.drbd.drbd_install` with `tasks_from: secure-boot` (on `linstor_satellites` nodes with Secure Boot), which checks and enrolls the DRBD module signing key, see [`linbit.drbd.secure_boot`](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/secure_boot)
 1. `linbit.common.customer_repo` or `linbit.common.public_repo` (based on `cluster_init_repo_access`)
 1. `linbit.linstor.satellite_install` (on `linstor_satellites` nodes)
@@ -36,6 +37,8 @@ The following inventory groups are used:
 | `cluster_init_ha_database` | `true` | Convert LINSTOR database to HA. Auto-skips unless at least 2 combined controller+satellite nodes and at least 3 total satellites exist |
 | `linstor_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL). The roles `cluster_init` runs and the `controller_env` lookup read the same variable |
 | `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role leaves token authentication off |
+| `cluster_init_network_check` | `false` | Before anything is installed, check that each node has the addresses LINSTOR and DRBD use, see [Address check](#address-check) |
+| `cluster_init_network_check_subnets` | `false` | With `cluster_init_network_check`, also require one subnet for the registration addresses and one for the `replication_ip` addresses, see [Address check](#address-check) |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |
 
 The [Authentication and encryption](../../docs/authentication-and-encryption.md) page lists the supported combinations of `linstor_ssl`, `linstor_ssl_mtls`, and `cluster_init_token_auth`.
@@ -56,9 +59,63 @@ See the `ha_database` role README for additional variables.
 
 See also `linbit.linstor.satellite_install`, `linbit.linstor.controller_install`, and `linbit.linstor.cluster_membership` for their available variables.
 
+### Address check
+
+LINSTOR registers a node on any address and reports success, whether the node has that address or not.
+A wrong `replication_ip` then leaves its node `OFFLINE`, and the run fails later at an unrelated task, or not at all.
+With `cluster_init_network_check: true`, the role checks the addresses before it installs anything.
+
+For each host, the check takes the addresses that LINSTOR and DRBD use:
+
+- The address `cluster_membership` registers: `linstor_ip`, else `replication_ip`, else `ansible_host`.
+- `replication_ip`, when it differs.
+
+No two nodes may share one of these addresses, and the check compares them from the inventory alone.
+An address with a prefix length, such as `192.168.222.10/24`, or a zone index, such as `fe80::1%eth1`, stops the play with a message that asks for the plain address.
+Every other address must be on one of the interfaces of the host.
+When an address is missing, the play stops and names the host, the missing address and the addresses the host has.
+The check skips host names and loopback addresses.
+
+`ansible_host` is checked only when LINSTOR registers it.
+Otherwise it is only the address Ansible connects to, and the SSH connection already proves it works.
+
+To run the check on its own, without installing anything, run the `linbit.linstor.network_check` playbook with the cluster inventory:
+
+```bash
+ansible-playbook -i hosts.yaml linbit.linstor.network_check
+```
+
+The playbook checks the hosts in `linstor_controllers` and `linstor_satellites`.
+`--limit` narrows the checks on each node, and the duplicate check still compares every node in the inventory, so a new node cannot take the address of a node that is already deployed.
+
+Before you run the check, confirm that `ansible all -m ansible.builtin.ping` reaches every host from the control node.
+That proves the connection from the control node to each host, not the connections between the nodes.
+
+It leaves these out:
+
+- **Connections between the nodes:** it sends no ping, because a firewall can drop ICMP and still pass LINSTOR and DRBD traffic.
+- **Ports:** nothing listens on the LINSTOR and DRBD ports before the packages are installed, and the install roles open the firewall ports as they run.
+- **Subnets and prefixes:** LINSTOR and DRBD traffic can be routed, so nodes on different subnets, a `/32` on a tunnel interface, or a `/31` point-to-point link are all valid.
+  Set `cluster_init_network_check_subnets: true` to check them anyway, see [Strict subnet check](#strict-subnet-check).
+- **Virtual IP addresses:** `linstor_ha_vip` is on no node until DRBD Reactor promotes one.
+
+#### Strict subnet check
+
+When you know that the nodes are not routed, set `cluster_init_network_check_subnets: true` as well.
+The check then reads the subnet of the interface that has each address, and requires:
+
+- One subnet and prefix length for the registration addresses of all nodes.
+- One subnet and prefix length for the `replication_ip` addresses of all nodes.
+
+A node with a `/22` among nodes with a `/24`, or a node on another subnet, stops the play with a message that lists each node with its address and prefix length.
+The two kinds of address can be on different subnets from each other.
+Leave the option off for routed nodes, which LINSTOR and DRBD support.
+
 ## Dependencies
 
 `linbit.linstor.satellite_install`, `linbit.linstor.controller_install`, `linbit.linstor.cluster_membership`
+
+The address check uses the `linbit.common.in_network` filter.
 
 Optional: `linbit.common.customer_repo`, `linbit.common.public_repo`, `linbit.linstor.ssl_init`, `linbit.linstor.auth_init`, `linbit.linstor.gateway_install`, `linbit.linstor.storage_pool`, `linbit.linstor.resource_group`, `linbit.linstor.ha_database` (included dynamically based on variables)
 
@@ -179,6 +236,8 @@ For everyday deployments, prefer `cluster_init`.
   any_errors_fatal: true
   become: true
   vars:
+    cluster_init_network_check: false    # cluster_init default
+    cluster_init_network_check_subnets: false  # cluster_init default
     cluster_init_deploy_storage: true    # cluster_init default
     cluster_init_deploy_resource_groups: true  # cluster_init default
     cluster_init_ha_database: true       # cluster_init default
@@ -190,6 +249,19 @@ For everyday deployments, prefer `cluster_init`.
     # Inventory variable that controller_install reads itself, shown here for completeness
     linstor_master_passphrase: "{{ vault_linstor_master_passphrase }}"
   tasks:
+    - name: Check that each node has its LINSTOR addresses
+      tags:
+        - linstor
+        - linstor_network_check
+      ansible.builtin.include_role:
+        name: linbit.linstor.cluster_init
+        tasks_from: check-addresses
+        apply:
+          tags:
+            - linstor
+            - linstor_network_check
+      when: cluster_init_network_check | bool
+
     - name: Configure LINBIT public repo
       tags:
         - linstor

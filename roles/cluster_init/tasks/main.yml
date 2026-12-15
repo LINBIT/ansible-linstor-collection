@@ -12,6 +12,18 @@
     quiet: true
   run_once: true  # noqa: run-once[task]
 
+- name: Check that each node has its LINSTOR addresses
+  tags:
+    - linstor
+    - linstor_network_check
+  ansible.builtin.include_tasks:
+    file: check-addresses.yml
+    apply:
+      tags:
+        - linstor
+        - linstor_network_check
+  when: cluster_init_network_check | bool
+
 - name: Check the HA controller VIP
   tags:
     - linstor

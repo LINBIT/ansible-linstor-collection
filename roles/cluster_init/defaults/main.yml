@@ -15,6 +15,12 @@ cluster_init_ha_database: true
 # Install LINSTOR Gateway (optional)
 cluster_init_linstor_gateway: false
 
+# Check that each node has the addresses LINSTOR and DRBD use, before anything is installed
+cluster_init_network_check: false
+
+# With cluster_init_network_check, also require one subnet for each kind of address, for nodes that are not routed
+cluster_init_network_check_subnets: false
+
 # Repo access type: customer|public|none, see linbit.common collection
 cluster_init_repo_access: customer
 

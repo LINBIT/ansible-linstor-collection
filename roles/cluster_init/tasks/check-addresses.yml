@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Assert no two nodes share a LINSTOR address
+  ansible.builtin.assert:
+    that: _cluster_init_check_shared | length == 0
+    fail_msg: >-
+      More than one node uses {{ _cluster_init_check_shared | join(', ') }}.
+      Give each node its own addresses.
+    quiet: true
+  vars:
+    _cluster_init_check_nodes: >-
+      {{ groups.get('linstor_controllers', []) | union(groups.get('linstor_satellites', []))
+         | map('extract', hostvars) | list }}
+    _cluster_init_check_candidates: >-
+      {{ _cluster_init_check_nodes | map('linbit.linstor.linstor_addr')
+         | zip(_cluster_init_check_nodes | map(attribute='replication_ip', default=''))
+         | map('unique') | flatten | select('string') | map('lower') | reject('regex', '^127[.]|^::1$') | list }}
+    _cluster_init_check_all_addrs: >-
+      {{ _cluster_init_check_candidates | linbit.common.in_network('0.0.0.0/0')
+         + _cluster_init_check_candidates | linbit.common.in_network('::/0') }}
+    _cluster_init_check_shared: >-
+      {%- set shared = [] -%}
+      {%- for addr in _cluster_init_check_all_addrs | unique if _cluster_init_check_all_addrs.count(addr) > 1 -%}
+        {%- set _ = shared.append(addr) -%}
+      {%- endfor -%}
+      {{ shared }}
+  run_once: true  # noqa: run-once[task]
+  any_errors_fatal: true
+
+- name: Gather network facts for the address check
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - network
+
+- name: Check the LINSTOR addresses of this host
+  vars:
+    _cluster_init_check_values: >-
+      {{ [hostvars[inventory_hostname] | linbit.linstor.linstor_addr, replication_ip | default('')]
+         | select('string') | unique }}
+    _cluster_init_check_qualified: "{{ _cluster_init_check_values | select('search', '[/%]') | list }}"
+    _cluster_init_check_plain: >-
+      {{ _cluster_init_check_values | reject('search', '[/%]') | reject('regex', '^127[.]|^::1$') | list }}
+    _cluster_init_check_addrs: >-
+      {{ _cluster_init_check_plain | linbit.common.in_network('0.0.0.0/0')
+         + _cluster_init_check_plain | linbit.common.in_network('::/0') }}
+    _cluster_init_check_host_addrs: >-
+      {{ ansible_facts['all_ipv4_addresses'] + ansible_facts['all_ipv6_addresses'] }}
+    _cluster_init_check_missing: >-
+      {%- set missing = [] -%}
+      {%- for addr in _cluster_init_check_addrs -%}
+        {%- if not (_cluster_init_check_host_addrs | linbit.common.in_network(addr ~ ('/128' if ':' in addr else '/32'))) -%}
+          {%- set _ = missing.append(addr) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ missing }}
+  block:
+    - name: Assert the LINSTOR addresses of this host are plain addresses
+      ansible.builtin.assert:
+        that: _cluster_init_check_qualified | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }} sets {{ _cluster_init_check_qualified | join(', ') }}.
+          Set linstor_ip and replication_ip to plain addresses, without a prefix length or a zone index.
+        quiet: true
+      any_errors_fatal: true
+
+    - name: Assert the LINSTOR addresses of this host are on the host
+      ansible.builtin.assert:
+        that: _cluster_init_check_missing | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }} has no interface with {{ _cluster_init_check_missing | join(', ') }}.
+          The host has {{ _cluster_init_check_host_addrs | join(', ') }}.
+          Configure the address on the host, or correct linstor_ip, replication_ip or ansible_host.
+        quiet: true
+      any_errors_fatal: true
+
+# Opt-in only: LINSTOR and DRBD support routed nodes on different subnets
+- name: Assert the nodes share one subnet and prefix length for each kind of LINSTOR address
+  ansible.builtin.assert:
+    that: _cluster_init_check_subnet_mismatches | length == 0
+    fail_msg: >-
+      The nodes are not on one subnet with one prefix length: {{ _cluster_init_check_subnet_mismatches | join('. ') }}.
+      Put the nodes on one subnet with one prefix length, or set cluster_init_network_check_subnets to false for routed nodes.
+    quiet: true
+  vars:
+    _cluster_init_check_subnet_mismatches: >-
+      {%- set mismatches = [] -%}
+      {%- set nodes = ansible_play_hosts
+                      | select('in', groups.get('linstor_controllers', []) + groups.get('linstor_satellites', []))
+                      | list -%}
+      {%- for kind in ['registration', 'replication'] -%}
+        {%- set found = [] -%}
+        {%- for node in nodes -%}
+          {%- set facts = hostvars[node].ansible_facts -%}
+          {%- set addr = (hostvars[node] | linbit.linstor.linstor_addr) if kind == 'registration'
+                         else (hostvars[node].replication_ip | default('')) -%}
+          {%- if addr is string and addr is not search('[/%]') and addr is not regex('^127[.]|^::1$')
+                 and ([addr] | linbit.common.in_network('0.0.0.0/0')) + ([addr] | linbit.common.in_network('::/0')) -%}
+            {%- set matches = [] -%}
+            {%- for name in facts.interfaces | default([]) -%}
+              {%- set iface = facts[name | replace('-', '_') | replace(':', '_')] | default({}) -%}
+              {%- set entries = ([iface.ipv4] if iface.ipv4 | default('') is mapping else [])
+                                + iface.ipv4_secondaries | default([]) + iface.ipv6 | default([]) -%}
+              {%- for entry in entries -%}
+                {%- set entry_addr = entry.address | default('') | regex_replace('%.*$', '') -%}
+                {%- if entry_addr and [entry_addr] | linbit.common.in_network(addr ~ ('/128' if ':' in addr else '/32')) -%}
+                  {%- set _ = matches.append({'node': node, 'addr': addr, 'prefix': entry.prefix | int}) -%}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endfor -%}
+            {%- if matches -%}
+              {%- set _ = found.append(matches | sort(attribute='prefix') | first) -%}
+            {%- endif -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- set outside = [] -%}
+        {%- for item in found -%}
+          {%- if item.prefix != found[0].prefix
+                 or not ([item.addr] | linbit.common.in_network(found[0].addr ~ '/' ~ found[0].prefix)) -%}
+            {%- set _ = outside.append(item.node) -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- if outside -%}
+          {%- set parts = [] -%}
+          {%- for item in found -%}
+            {%- set _ = parts.append(item.node ~ ' ' ~ item.addr ~ '/' ~ item.prefix) -%}
+          {%- endfor -%}
+          {%- set _ = mismatches.append(kind ~ ' addresses ' ~ parts | join(', ')) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ mismatches }}
+  when: cluster_init_network_check_subnets | bool
+  run_once: true  # noqa: run-once[task]
+  any_errors_fatal: true

@@ -51,6 +51,25 @@ argument_specs:
           - Includes the C(linbit.linstor.ssl_init) role.
           - The C(client_install), C(auth_init) and C(gateway_install) roles and the
             C(linbit.linstor.controller_env) lookup read the same variable.
+      cluster_init_network_check:
+        type: bool
+        default: false
+        description:
+          - >-
+            Before anything is installed, check that the address C(cluster_membership) registers
+            and the C(replication_ip) of each node are plain addresses, are on an interface of the
+            node, and belong to no other node.
+          - >-
+            The C(linbit.linstor.network_check) playbook runs the same check on its own.
+      cluster_init_network_check_subnets:
+        type: bool
+        default: false
+        description:
+          - >-
+            With O(cluster_init_network_check), also require one subnet and prefix length for the
+            registration addresses of all nodes, and one for their C(replication_ip) addresses.
+          - >-
+            LINSTOR and DRBD support routed nodes on different subnets, so leave this off for them.
       cluster_init_token_auth:
         type: bool
         default: true
