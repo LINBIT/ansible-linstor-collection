@@ -153,6 +153,7 @@
   delegate_to: "{{ linstor_api_delegate }}"
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  register: _cluster_membership_stlt_register
 
 # When replication_ip is defined and differs from the LINSTOR registration IP,
 # register it as a second net interface (IP only, no port/com_type) and set
@@ -183,3 +184,32 @@
   delegate_to: "{{ linstor_api_delegate }}"
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+
+- name: Check the connection to a node LINSTOR could not reach at registration
+  linbit.linstor.node_info:
+    name: "{{ inventory_hostname }}"
+  when: >-
+    not (_cluster_membership_ctrl_register.connected | default(true))
+    or not (_cluster_membership_stlt_register.connected | default(true))
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  register: _cluster_membership_connect_wait
+  retries: 1
+  delay: 5
+  until:
+    - _cluster_membership_connect_wait is succeeded
+    - _cluster_membership_connect_wait.nodes[0].connection_status == 'ONLINE'
+  ignore_errors: true
+
+- name: Assert the controller connected to this node
+  ansible.builtin.assert:
+    that: _cluster_membership_connect_wait is skipped or _cluster_membership_connect_wait is succeeded
+    fail_msg: >-
+      The LINSTOR controller registered {{ inventory_hostname }} on
+      {{ _cluster_membership_connect_wait.nodes[0].ip | default(_cluster_membership_linstor_ip) }}
+      port {{ _cluster_membership_connect_wait.nodes[0].satellite_port | default('') }},
+      but cannot connect to it.
+      Check that the node has that address, that the satellite runs, and that no firewall blocks the port.
+    quiet: true
+  any_errors_fatal: true

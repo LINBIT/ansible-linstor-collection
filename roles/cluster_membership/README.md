@@ -54,6 +54,19 @@ The role does not explicitly designate a satellite connection.
 LINSTOR sets it automatically: every node has exactly one satellite connection, and at `linstor node create` time the `default` interface (the only candidate) gets the role.
 For SSL clusters, `ssl_init` adds both `linstor_ip` and `replication_ip` to the node certificate's SAN list when both are set.
 
+## Connection check
+
+When LINSTOR creates a node, the controller waits one second for its first connection to the satellite.
+When that fails, LINSTOR still registers the node and replies with a `No active connection to satellite` warning.
+The `linbit.linstor.node` module shows the warning and reports `connected: false`.
+
+For such a node, the role checks the connection right away, and once more 5 seconds later.
+When the node is still not `ONLINE`, the role stops the play and names the node, its registered address and the satellite port.
+The run that registers the node then stops on a wrong address, a stopped satellite, or a firewall that blocks the port.
+
+A node that connects within the first second, and a node that is already registered, skip the check.
+Controller nodes skip it too, because LINSTOR does not connect to them.
+
 ## Dependencies
 
 None.

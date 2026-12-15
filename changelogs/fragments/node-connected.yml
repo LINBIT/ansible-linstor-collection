@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    node - shows the warnings LINSTOR returns when it creates a node, and reports
+    ``connected: false`` when the controller could not connect to the new node within the one
+    second LINSTOR waits for it.
+  - >-
+    cluster_membership - when the controller could not connect to a node it just registered, the
+    role checks the connection right away and 5 seconds later, and stops the play with the node, its
+    registered address and the satellite port when the node is still not ``ONLINE``.

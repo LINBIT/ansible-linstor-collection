@@ -332,6 +332,16 @@ properties:
   description: Node properties after the operation.
   type: dict
   returned: success
+connected:
+  description:
+    - Whether the controller connected to the new node within the one second LINSTOR waits for it.
+    - V(false) when LINSTOR replied that it has no active connection to the satellite.
+      LINSTOR keeps retrying in the background.
+    - Controller and auxiliary nodes always report V(true), because LINSTOR does not connect to
+      them.
+  type: bool
+  returned: when the module creates the node
+  version_added: "0.9.12"
 '''
 
 import traceback
@@ -608,6 +618,13 @@ def main():
             )
             check_api_response(module, replies, 'create node %s' % name)
             changed = True
+            for reply in replies:
+                if reply.is_warning():
+                    module.warn(reply.message)
+            connected = not any(
+                reply.is_warning()
+                and reply.ret_code & 0xFFFF == sharedconsts.WARN_NOT_CONNECTED & 0xFFFF
+                for reply in replies)
 
             # Set properties on newly created node
             if all_properties or delete_properties:
@@ -618,7 +635,7 @@ def main():
 
             module.exit_json(
                 changed=True, name=name, node_type=create_type,
-                ip=ip, properties=all_properties)
+                ip=ip, properties=all_properties, connected=connected)
 
         # Node exists: check for immutable attribute differences
         existing_type = get_node_type_str(existing_node)
