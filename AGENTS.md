@@ -64,6 +64,11 @@ The role never removes the last copy: it deletes one side only while the other h
 `cluster_init` and the roles it runs from inventory lists (`storage_pool`, `resource_group`) bootstrap a new cluster and only create objects.
 Later changes and removal go through the modules or the `linstor` CLI.
 
+The role calls the `secure-boot` entry point of `linbit.drbd.drbd_install` on the satellites preemptively, before `drbd_install` runs as part of installing the LINSTOR satellite service.
+On a satellite with Secure Boot whose DRBD module signing key is not enrolled, the run queues the key and stops before any package is installed.
+The enrollment then needs a reboot and a person who confirms it on the console of the node, so it cannot be fully automated.
+See [`linbit.drbd.secure_boot`](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/secure_boot).
+
 ### `storage_pool`
 
 `vdo: true` on an `lvmthin` pool uses `lvcreate` and `lvconvert` command tasks, because `lvol` cannot convert a VDO volume and `--pooldatavdo` cannot set a logical size.

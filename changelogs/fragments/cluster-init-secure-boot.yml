@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    cluster_init - checks and enrolls the DRBD module signing key on the ``linstor_satellites`` nodes
+    first, through ``linbit.drbd.drbd_install``, so that on a cluster with Secure Boot every satellite
+    queues its key in the same run, before any package is installed.

@@ -27,6 +27,19 @@
         - linstor_ha_database
   when: cluster_init_ha_database | bool
 
+- name: Check and enroll the DRBD module signing key on nodes with Secure Boot
+  tags:
+    - linstor
+    - linstor_installation
+  ansible.builtin.include_role:
+    name: linbit.drbd.drbd_install
+    tasks_from: secure-boot
+    apply:
+      tags:
+        - linstor
+        - linstor_installation
+  when: inventory_hostname in groups['linstor_satellites']
+
 - name: Configure LINBIT public repo
   tags:
     - linstor

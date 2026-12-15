@@ -3,19 +3,17 @@
 Deploy a complete LINSTOR cluster with a single role call.
 The role includes the following roles in order:
 
+1. `linbit.drbd.drbd_install` with `tasks_from: secure-boot` (on `linstor_satellites` nodes with Secure Boot), which checks and enrolls the DRBD module signing key, see [`linbit.drbd.secure_boot`](https://github.com/LINBIT/ansible-drbd-collection/tree/main/roles/secure_boot)
 1. `linbit.common.customer_repo` or `linbit.common.public_repo` (based on `cluster_init_repo_access`)
-2. `linbit.linstor.satellite_install` (on `linstor_satellites` nodes)
-3. `linbit.linstor.controller_install` (on `linstor_controllers` nodes)
-4. `linbit.linstor.ssl_init` (when `linstor_ssl: true`)
-5. `linbit.linstor.cluster_membership` (register all nodes)
-6. `linbit.linstor.auth_init` (when `cluster_init_token_auth: true`)
-7. `linbit.linstor.gateway_install` (when `cluster_init_linstor_gateway: true`)
-8. `linbit.linstor.storage_pool` (when `cluster_init_deploy_storage: true`)
-9. `linbit.linstor.resource_group` (when `cluster_init_deploy_resource_groups: true`)
-10. `linbit.linstor.ha_database` (when `cluster_init_ha_database: true`)
-
-Steps 1, 4, 6, 7, 8, 9, and 10 are optional and controlled by role variables.
-Steps 2, 3, and 5 always run.
+1. `linbit.linstor.satellite_install` (on `linstor_satellites` nodes)
+1. `linbit.linstor.controller_install` (on `linstor_controllers` nodes)
+1. `linbit.linstor.ssl_init` (when `linstor_ssl: true`)
+1. `linbit.linstor.cluster_membership` (register all nodes)
+1. `linbit.linstor.auth_init` (when `cluster_init_token_auth: true`)
+1. `linbit.linstor.gateway_install` (when `cluster_init_linstor_gateway: true`)
+1. `linbit.linstor.storage_pool` (when `cluster_init_deploy_storage: true`)
+1. `linbit.linstor.resource_group` (when `cluster_init_deploy_resource_groups: true`)
+1. `linbit.linstor.ha_database` (when `cluster_init_ha_database: true`)
 
 ## Requirements
 
