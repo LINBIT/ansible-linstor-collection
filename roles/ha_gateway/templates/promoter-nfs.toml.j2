@@ -33,7 +33,7 @@
 {% for _ip in _ips %}
         "ocf:heartbeat:IPaddr2 service_ip{{ loop.index0 }} cidr_netmask={{ _gw_service_ip_prefixes[_ip] }} ip={{ _ip }}",
 {% endfor %}
-        "ocf:heartbeat:nfsserver nfsserver nfs_ip={{ _primary_ip }} nfs_server_scope={{ _primary_ip }} nfs_shared_infodir=/srv/ha/internal/{{ _resource }}/nfs nfs_root_export=/srv/gateway-exports{% if _target.nfsv4_only | default(ha_gateway_nfsv4_only) | bool %} nfsv4_only=true{% endif %}",
+        "ocf:heartbeat:nfsserver nfsserver nfs_ip={{ _primary_ip }} nfs_server_scope={{ _primary_ip }} nfs_shared_infodir=/srv/ha/internal/{{ _resource }}/nfs{% if _target.nfsv4_only | default(ha_gateway_nfsv4_only) | bool %} nfsv4_only=true{% endif %}",
 {% for export in _exports %}
 {% set _vol = loop.index %}
 {% set _path = export.path | default('/') %}

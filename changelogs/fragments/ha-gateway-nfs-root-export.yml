@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ha_gateway - the NFS promoter no longer passes ``nfs_root_export`` to
+    ``ocf:heartbeat:nfsserver``, which has no such parameter and ignored it.
