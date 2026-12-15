@@ -143,10 +143,21 @@
 - name: Apply pending SSL handlers before verification
   ansible.builtin.meta: flush_handlers
 
-- name: Verify node is ONLINE over SSL
+- name: Look up the LINSTOR node of this host
   linbit.linstor.node_info:
     name: "{{ inventory_hostname }}"
   when: inventory_hostname in groups['linstor_satellites']
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  register: _ssl_init_node_lookup
+
+- name: Verify node is ONLINE over SSL
+  linbit.linstor.node_info:
+    name: "{{ inventory_hostname }}"
+  when:
+    - inventory_hostname in groups['linstor_satellites']
+    - _ssl_init_node_lookup.nodes | length > 0
   delegate_to: "{{ linstor_api_delegate }}"
   environment:
     LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
@@ -155,8 +166,5 @@
   delay: 5
   until:
     - _ssl_init_node_status is succeeded
-    - _ssl_init_node_status.nodes | default([]) | length == 0
-      or _ssl_init_node_status.nodes[0].connection_status | default('') == 'ONLINE'
-  failed_when:
-    - _ssl_init_node_status.nodes | default([]) | length > 0
-    - _ssl_init_node_status.nodes[0].connection_status | default('') != 'ONLINE'
+    - _ssl_init_node_status.nodes[0].connection_status == 'ONLINE'
+    - not ssl_init_satellite | bool or _ssl_init_node_status.nodes[0].com_type == 'SSL'

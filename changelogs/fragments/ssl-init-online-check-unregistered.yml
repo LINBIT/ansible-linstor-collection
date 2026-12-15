@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ssl_init - the "Verify node is ONLINE over SSL" check now skips a node that LINSTOR has not
+    registered yet, instead of reporting it as ``ok``, and with satellite SSL it also requires the
+    node to connect over SSL.
