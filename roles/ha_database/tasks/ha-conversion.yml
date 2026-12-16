@@ -97,8 +97,7 @@
   run_once: true  # noqa: run-once[task]
 
 - name: Wait for HA database resource to be Connected with all peers
-  ansible.builtin.command:
-    cmd: drbdadm cstate {{ _ha_db_res }}
+  ansible.builtin.command: drbdadm cstate {{ _ha_db_res }}
   when: inventory_hostname in _ha_db_combined_nodes
   register: _ha_db_drbd_cstate
   until:
@@ -109,8 +108,7 @@
   changed_when: false
 
 - name: Wait for HA database resource to be UpToDate on all diskful nodes
-  ansible.builtin.command:
-    cmd: drbdadm dstate {{ _ha_db_res }}
+  ansible.builtin.command: drbdadm dstate {{ _ha_db_res }}
   when: inventory_hostname in _ha_db_combined_nodes
   register: _ha_db_drbd_dstate
   until: _ha_db_drbd_dstate.stdout.count('UpToDate') == _ha_db_combined_nodes | length
@@ -133,8 +131,8 @@
   when: inventory_hostname in _ha_db_combined_nodes
 
 - name: Back up /var/lib/linstor to /var/lib/linstor.orig
-  ansible.builtin.command:
-    cmd: mv /var/lib/linstor /var/lib/linstor.orig
+  ansible.builtin.command: mv /var/lib/linstor /var/lib/linstor.orig
+  args:
     removes: /var/lib/linstor
   when: inventory_hostname == _ha_db_primary_node
 
@@ -148,8 +146,7 @@
   when: inventory_hostname in _ha_db_combined_nodes
 
 - name: Promote HA database resource
-  ansible.builtin.command:
-    cmd: drbdadm primary {{ _ha_db_res }}
+  ansible.builtin.command: drbdadm primary {{ _ha_db_res }}
   when: inventory_hostname == _ha_db_primary_node
   register: _ha_db_conversion_promote_result
   changed_when: _ha_db_conversion_promote_result.rc == 0
@@ -203,8 +200,7 @@
   when: inventory_hostname == _ha_db_primary_node
 
 - name: Verify linstor_db resource has promoted successfully
-  ansible.builtin.command:
-    cmd: drbd-reactorctl status {{ _ha_db_res }}
+  ansible.builtin.command: drbd-reactorctl status {{ _ha_db_res }}
   when: inventory_hostname == _ha_db_primary_node
   register: _ha_db_reactor_status
   until: "'currently active on this node' in _ha_db_reactor_status.stdout"
@@ -230,8 +226,7 @@
     - inventory_hostname != _ha_db_primary_node
 
 - name: Verify all DRBD peer connections are still Established after HA pivot
-  ansible.builtin.command:
-    cmd: drbdadm cstate {{ _ha_db_res }}
+  ansible.builtin.command: drbdadm cstate {{ _ha_db_res }}
   when: inventory_hostname in _ha_db_combined_nodes
   register: _ha_db_drbd_cstate_post
   until:
@@ -242,8 +237,7 @@
   changed_when: false
 
 - name: Verify HA database resource is still UpToDate everywhere after HA pivot
-  ansible.builtin.command:
-    cmd: drbdadm dstate {{ _ha_db_res }}
+  ansible.builtin.command: drbdadm dstate {{ _ha_db_res }}
   when: inventory_hostname in _ha_db_combined_nodes
   register: _ha_db_drbd_dstate_post
   until: _ha_db_drbd_dstate_post.stdout.count('UpToDate') == _ha_db_combined_nodes | length

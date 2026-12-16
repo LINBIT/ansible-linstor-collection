@@ -61,8 +61,7 @@
 
 # lvol cannot build a thin pool on VDO or RAID, and would resize a converted pool on reruns
 - name: List logical volumes for VDO and RAID thin pools
-  ansible.builtin.command:
-    cmd: lvs --all --noheadings --separator , --options lv_name,segtype {{ item.vg }}
+  ansible.builtin.command: lvs --all --noheadings --separator , --options lv_name,segtype {{ item.vg }}
   register: _storage_pool_convert_lvs
   changed_when: false
   failed_when: false
@@ -183,10 +182,9 @@
     label: "{{ item.name }}"
 
 - name: Create VDO volume for LINSTOR thin pool
-  ansible.builtin.command:
-    cmd: >-
-      lvcreate --yes --type vdo --name {{ item._thinpool }} --vdopool {{ item._thinpool }}_vpool0
-      {{ item._size_opts }} {{ item._vdo_opts }} {{ item.vg }}
+  ansible.builtin.command: >-
+    lvcreate --yes --type vdo --name {{ item._thinpool }} --vdopool {{ item._thinpool }}_vpool0
+    {{ item._size_opts }} {{ item._vdo_opts }} {{ item.vg }}
   when:
     - item._vdo
     - item._segtype == ''
@@ -198,10 +196,9 @@
 
 # lvcreate --type vdo drops the stripe size but keeps the stripe count, which the kernel rejects
 - name: Create data volume with LV options for VDO volume
-  ansible.builtin.command:
-    cmd: >-
-      lvcreate --yes --name {{ item._thinpool }}_vpool0
-      {{ item._size_opts }} {{ item._lv_opts }} {{ item.vg }}
+  ansible.builtin.command: >-
+    lvcreate --yes --name {{ item._thinpool }}_vpool0
+    {{ item._size_opts }} {{ item._lv_opts }} {{ item.vg }}
   when:
     - item._vdo
     - item._segtype == ''
@@ -213,10 +210,9 @@
     label: "{{ item.name }}"
 
 - name: Convert data volume to VDO volume
-  ansible.builtin.command:
-    cmd: >-
-      lvconvert --yes --type vdo-pool --name {{ item._thinpool }}
-      {{ item._vdo_opts }} {{ item.vg }}/{{ item._thinpool }}_vpool0
+  ansible.builtin.command: >-
+    lvconvert --yes --type vdo-pool --name {{ item._thinpool }}
+    {{ item._vdo_opts }} {{ item.vg }}/{{ item._thinpool }}_vpool0
   when:
     - item._vdo
     - item._segtype == ''
@@ -227,11 +223,10 @@
     label: "{{ item.name }}"
 
 - name: Read logical, physical, and used size of VDO volumes
-  ansible.builtin.command:
-    cmd: >-
-      lvs --noheadings --nosuffix --units b --separator ,
-      --select 'lv_name={{ item._thinpool }} || lv_name={{ item._thinpool }}_vpool0'
-      --options lv_name,lv_size,vdo_used_size,vg_extent_size {{ item.vg }}
+  ansible.builtin.command: >-
+    lvs --noheadings --nosuffix --units b --separator ,
+    --select 'lv_name={{ item._thinpool }} || lv_name={{ item._thinpool }}_vpool0'
+    --options lv_name,lv_size,vdo_used_size,vg_extent_size {{ item.vg }}
   register: _storage_pool_vdo_sizes
   changed_when: false
   failed_when: false
@@ -247,8 +242,7 @@
 
 # lvconvert --type vdo-pool sets the logical size to the physical size, which leaves no room for the VDO metadata
 - name: Reduce VDO volumes to the physical space VDO can store
-  ansible.builtin.command:
-    cmd: lvreduce --yes --size {{ _fit }}b {{ item.item.vg }}/{{ item.item._thinpool }}
+  ansible.builtin.command: lvreduce --yes --size {{ _fit }}b {{ item.item.vg }}/{{ item.item._thinpool }}
   vars:
     _rows: "{{ item.stdout_lines | default([]) | map('trim') | map('split', ',') | list }}"
     _vdo_row: "{{ _rows | selectattr('0', 'equalto', item.item._thinpool) | first | default(['', '0', '0', '1']) }}"
@@ -273,10 +267,9 @@
     label: "{{ item.item.name }}"
 
 - name: Create RAID volume for LINSTOR thin pool
-  ansible.builtin.command:
-    cmd: >-
-      lvcreate --yes --name {{ item._thinpool }}
-      {{ item._size_opts }} {{ item._lv_opts }} {{ item.vg }}
+  ansible.builtin.command: >-
+    lvcreate --yes --name {{ item._thinpool }}
+    {{ item._size_opts }} {{ item._lv_opts }} {{ item.vg }}
   when:
     - not item._vdo
     - item._segtype == ''
@@ -286,8 +279,7 @@
     label: "{{ item.name }}"
 
 - name: Convert VDO or RAID volume to LINSTOR thin pool
-  ansible.builtin.command:
-    cmd: lvconvert --yes --type thin-pool {{ item.vg }}/{{ item._thinpool }}
+  ansible.builtin.command: lvconvert --yes --type thin-pool {{ item.vg }}/{{ item._thinpool }}
   when: >-
     item._segtype in ['', 'vdo'] if item._vdo
     else item._segtype in ['', item._raid]
@@ -298,11 +290,10 @@
 
 # dm-thin passes discards down only when VDO accepts a whole chunk, and VDO accepts one 4 KiB block by default
 - name: Read chunk size, VDO discard limit, and active thin volumes of VDO thin pools
-  ansible.builtin.command:
-    cmd: >-
-      lvs --noheadings --nosuffix --units b --separator ,
-      --select 'lv_name={{ item._thinpool }} || lv_name={{ item._thinpool }}_vpool0 || pool_lv={{ item._thinpool }}'
-      --options lv_name,pool_lv,lv_active,chunk_size,vdo_max_discard {{ item.vg }}
+  ansible.builtin.command: >-
+    lvs --noheadings --nosuffix --units b --separator ,
+    --select 'lv_name={{ item._thinpool }} || lv_name={{ item._thinpool }}_vpool0 || pool_lv={{ item._thinpool }}'
+    --options lv_name,pool_lv,lv_active,chunk_size,vdo_max_discard {{ item.vg }}
   register: _storage_pool_vdo_discard
   changed_when: false
   failed_when: false
@@ -333,24 +324,21 @@
     label: "{{ item.item.name }}"
 
 - name: Deactivate VDO thin pools without discard passdown
-  ansible.builtin.command:
-    cmd: lvchange --activate n {{ item.vg }}/{{ item._thinpool }}
+  ansible.builtin.command: lvchange --activate n {{ item.vg }}/{{ item._thinpool }}
   changed_when: true
   loop: "{{ _storage_pool_vdo_nopassdown }}"
   loop_control:
     label: "{{ item.name }}"
 
 - name: Let VDO accept discards of a whole thin pool chunk
-  ansible.builtin.command:
-    cmd: lvchange --vdosettings max_discard={{ item._chunk_blocks }} {{ item.vg }}/{{ item._thinpool }}_vpool0
+  ansible.builtin.command: lvchange --vdosettings max_discard={{ item._chunk_blocks }} {{ item.vg }}/{{ item._thinpool }}_vpool0
   changed_when: true
   loop: "{{ _storage_pool_vdo_nopassdown }}"
   loop_control:
     label: "{{ item.name }}"
 
 - name: Activate VDO thin pools without discard passdown
-  ansible.builtin.command:
-    cmd: lvchange --activate y {{ item.vg }}/{{ item._thinpool }}
+  ansible.builtin.command: lvchange --activate y {{ item.vg }}/{{ item._thinpool }}
   changed_when: true
   loop: "{{ _storage_pool_vdo_nopassdown }}"
   loop_control:

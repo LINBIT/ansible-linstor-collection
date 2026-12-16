@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: MIT
 ---
 - name: Check existing zypper locks
-  ansible.builtin.command:
-    cmd: zypper locks
+  ansible.builtin.command: zypper locks
   register: _satellite_install_zypper_locks
   changed_when: false
   check_mode: false
 
 - name: Lock LINSTOR satellite package versions (Zypper)
-  ansible.builtin.command:
-    cmd: "zypper addlock {{ item }}"
+  ansible.builtin.command: "zypper addlock {{ item }}"
   loop:
     - linstor-satellite
     - linstor-common

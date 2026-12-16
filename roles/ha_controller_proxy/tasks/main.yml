@@ -36,16 +36,14 @@
       when: ansible_facts['os_family'] | lower == 'redhat'
       block:
         - name: Read the HAProxy outbound-connection SELinux boolean
-          ansible.builtin.command:
-            cmd: getsebool haproxy_connect_any
+          ansible.builtin.command: getsebool haproxy_connect_any
           register: _ha_controller_proxy_sebool
           changed_when: false
           failed_when: false
           check_mode: false
 
         - name: Enable the HAProxy outbound-connection SELinux boolean
-          ansible.builtin.command:
-            cmd: setsebool -P haproxy_connect_any on
+          ansible.builtin.command: setsebool -P haproxy_connect_any on
           when: "'haproxy_connect_any --> off' in _ha_controller_proxy_sebool.stdout"
           changed_when: true
 

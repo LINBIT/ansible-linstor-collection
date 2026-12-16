@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
 ---
 - name: Remove version locks for LINSTOR satellite packages (Zypper)
-  ansible.builtin.command:
-    cmd: "zypper removelock {{ item }}"
+  ansible.builtin.command: "zypper removelock {{ item }}"
   loop:
     - linstor-satellite
     - linstor-common

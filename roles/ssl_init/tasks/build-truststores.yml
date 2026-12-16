@@ -12,22 +12,22 @@
   when: _ssl_init_ca_push.changed | default(false)  # noqa: no-handler
 
 - name: Import CA certificate chain into truststore
-  ansible.builtin.shell:
-    cmd: |
-      set -euo pipefail
-      n=0
-      cert=""
-      while IFS= read -r line || [ -n "$line" ]; do
-        cert="${cert}${line}"$'\n'
-        if [ "$line" = "-----END CERTIFICATE-----" ]; then
-          printf '%s' "$cert" | keytool -importcert -noprompt \
-            -keystore {{ (ssl_init_dir ~ '/certificates.jks') | quote }} \
-            -storepass {{ ssl_init_truststore_password | quote }} \
-            -alias "linstor-ca-${n}"
-          cert=""
-          n=$((n+1))
-        fi
-      done < {{ (ssl_init_dir ~ '/ca.crt') | quote }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    n=0
+    cert=""
+    while IFS= read -r line || [ -n "$line" ]; do
+      cert="${cert}${line}"$'\n'
+      if [ "$line" = "-----END CERTIFICATE-----" ]; then
+        printf '%s' "$cert" | keytool -importcert -noprompt \
+          -keystore {{ (ssl_init_dir ~ '/certificates.jks') | quote }} \
+          -storepass {{ ssl_init_truststore_password | quote }} \
+          -alias "linstor-ca-${n}"
+        cert=""
+        n=$((n+1))
+      fi
+    done < {{ (ssl_init_dir ~ '/ca.crt') | quote }}
+  args:
     executable: /bin/bash
     creates: "{{ ssl_init_dir }}/certificates.jks"
   register: _ssl_init_truststore

@@ -4,12 +4,11 @@
 # linstor-satellite and linstor-common share an exact dependency, so one
 # lookup gives the version for both.
 - name: Resolve pinned LINSTOR version (Zypper)
-  ansible.builtin.shell:
-    cmd: >-
-      set -o pipefail;
-      zypper --non-interactive se -s --match-exact linstor-satellite
-      | awk -F'|' '$4 ~ /^ *{{ linstor_install_version }}/ {
-      gsub(/^ +| +$/, "", $4); print $4; exit }'
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    zypper --non-interactive se -s --match-exact linstor-satellite
+    | awk -F'|' '$4 ~ /^ *{{ linstor_install_version }}/ {
+    gsub(/^ +| +$/, "", $4); print $4; exit }'
   register: _satellite_install_suse_version
   changed_when: false
   check_mode: false

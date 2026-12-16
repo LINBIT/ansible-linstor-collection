@@ -190,8 +190,7 @@
   register: _storage_pool_vdoformat_check
 
 - name: Check for the VDO kernel module
-  ansible.builtin.shell:
-    cmd: modinfo dm-vdo || modinfo kvdo
+  ansible.builtin.shell: modinfo dm-vdo || modinfo kvdo
   when: _storage_pool_has_vdo_pools | bool
   register: _storage_pool_vdo_module_check
   changed_when: false
@@ -212,16 +211,14 @@
     - not _storage_pool_vdoformat_check.stat.exists or _storage_pool_vdo_module_check.rc != 0
 
 - name: Read the LVM version
-  ansible.builtin.command:
-    cmd: lvm version
+  ansible.builtin.command: lvm version
   when: _storage_pool_has_vdo_pools | bool
   register: _storage_pool_lvm_version
   changed_when: false
   check_mode: false
 
 - name: List the LVM segment types
-  ansible.builtin.command:
-    cmd: lvm segtypes
+  ansible.builtin.command: lvm segtypes
   when: _storage_pool_has_vdo_pools | bool
   register: _storage_pool_lvm_segtypes
   changed_when: false

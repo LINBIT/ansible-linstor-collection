@@ -10,8 +10,7 @@
   retries: 3
 
 - name: Verify openssl is available on the Ansible control node
-  ansible.builtin.command:
-    cmd: openssl version
+  ansible.builtin.command: openssl version
   delegate_to: localhost
   become: false
   run_once: true  # noqa: run-once[task]

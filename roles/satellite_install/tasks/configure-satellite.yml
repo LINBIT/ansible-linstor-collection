@@ -11,8 +11,7 @@
   register: _lvm_check
 
 - name: Detect whether LVM uses devices file
-  ansible.builtin.command:
-    cmd: lvmconfig --type full devices/use_devicesfile
+  ansible.builtin.command: lvmconfig --type full devices/use_devicesfile
   register: _lvm_devicesfile_check
   changed_when: false
   failed_when: false
