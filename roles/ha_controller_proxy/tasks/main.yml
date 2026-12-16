@@ -41,6 +41,7 @@
           register: _ha_controller_proxy_sebool
           changed_when: false
           failed_when: false
+          check_mode: false
 
         - name: Enable the HAProxy outbound-connection SELinux boolean
           ansible.builtin.command:

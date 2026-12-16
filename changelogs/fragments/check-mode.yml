@@ -13,8 +13,17 @@ bugfixes:
     gateway_install, ha_controller_proxy - check mode on a host without the package no longer
     fails starting the service.
   - >-
+    gateway_install - check mode runs the ``linstor-gateway version`` check on hosts that already
+    have the binary, and skips it where check mode only simulated the install.
+  - >-
     ha_database - check mode skips the HA conversion, which waits on DRBD states that check mode
     cannot produce.
   - >-
     storage_pool - check mode now detects existing ZFS and Windows Storage Spaces pools, and no
     longer fails creating an LVM thin pool in a volume group that check mode only simulated.
+    It also lists the mount points of the backing disks, so it refuses a disk with a mounted
+    filesystem as a real run does.
+  - >-
+    ssl_init - check mode reads the names and addresses in the existing node certificates on the
+    control node, so it reports the reissue of a certificate that no longer covers its node, and
+    checks for ``openssl`` on the control node.

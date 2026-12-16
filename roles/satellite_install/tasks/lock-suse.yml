@@ -5,6 +5,7 @@
     cmd: zypper locks
   register: _satellite_install_zypper_locks
   changed_when: false
+  check_mode: false
 
 - name: Lock LINSTOR satellite package versions (Zypper)
   ansible.builtin.command:

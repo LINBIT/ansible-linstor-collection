@@ -39,6 +39,7 @@
   when: not (_zpool_exists[item.zpool] | default(false))
   register: _zfs_wipe_mounts
   changed_when: false
+  check_mode: false
   loop: "{{ _zfs_wipe_targets }}"
   loop_control:
     label: "{{ item.zpool }} - {{ item.disk }}"

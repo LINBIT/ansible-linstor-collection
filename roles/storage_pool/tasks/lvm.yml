@@ -13,6 +13,7 @@
     (item.0.wipefs_force | default(storage_pool_defaults.wipefs_force) | bool)
   register: _lvm_wipe_mounts
   changed_when: false
+  check_mode: false
   loop: >-
     {{ _pools_to_create
        | selectattr('_type', 'in', ['lvm', 'lvmthin'])
