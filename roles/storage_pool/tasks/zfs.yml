@@ -35,7 +35,7 @@
       {{ ns.items }}
 
 - name: List mount points on ZFS pool backing disks
-  ansible.builtin.command: lsblk --noheadings --raw --output MOUNTPOINT {{ item.disk }}
+  ansible.builtin.command: lsblk --noheadings --raw --output MOUNTPOINT {{ item.disk | quote }}
   when: not (_zpool_exists[item.zpool] | default(false))
   register: _zfs_wipe_mounts
   changed_when: false
@@ -53,7 +53,7 @@
     label: "{{ item.item.disk }}"
 
 - name: Run wipefs on ZFS pool backing disks
-  ansible.builtin.command: wipefs -afq {{ item.disk }}
+  ansible.builtin.command: wipefs -afq {{ item.disk | quote }}
   when: not (_zpool_exists[item.zpool] | default(false))
   changed_when: true
   loop: "{{ _zfs_wipe_targets }}"

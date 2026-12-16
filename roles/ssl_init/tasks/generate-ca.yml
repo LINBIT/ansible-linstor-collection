@@ -48,25 +48,27 @@
       -algorithm {{ ssl_init_key_algorithm }}
       -pkeyopt {{ 'ec_paramgen_curve:' + ssl_init_ca_curve if ssl_init_key_algorithm == 'EC' else 'rsa_keygen_bits:' + ssl_init_rsa_key_size | string }}
       {{ '-pkeyopt ec_param_enc:named_curve' if ssl_init_key_algorithm == 'EC' else '' }}
-      -out {{ ssl_init_local_dir }}/ca.key
+      -out {{ (ssl_init_local_dir ~ '/ca.key') | quote }}
     creates: "{{ ssl_init_local_dir }}/ca.key"
   run_once: true  # noqa: run-once[task]
   delegate_to: localhost
   become: false
 
 - name: Generate self-signed CA certificate
-  ansible.builtin.command:
-    cmd: >-
-      openssl req -new -x509
-      -key {{ ssl_init_local_dir }}/ca.key
-      -out {{ ssl_init_local_dir }}/ca.crt
-      -days {{ ssl_init_ca_validity_days }}
-      -{{ _ssl_init_signature_digest }}
-      -subj "/CN={{ ssl_init_ca_name }}{{ '/O=' + ssl_init_cert_o if ssl_init_cert_o else '' }}{{ '/C=' + ssl_init_cert_c if ssl_init_cert_c else '' }}"
-      -addext "basicConstraints=critical,CA:TRUE,pathlen:0"
-      -addext "keyUsage=critical,keyCertSign,cRLSign"
-      -addext "subjectKeyIdentifier=hash"
+  ansible.builtin.command: >-
+    openssl req -new -x509
+    -key {{ (ssl_init_local_dir ~ '/ca.key') | quote }}
+    -out {{ (ssl_init_local_dir ~ '/ca.crt') | quote }}
+    -days {{ ssl_init_ca_validity_days }}
+    -{{ _ssl_init_signature_digest }}
+    -subj {{ _subj | quote }}
+    -addext basicConstraints=critical,CA:TRUE,pathlen:0
+    -addext keyUsage=critical,keyCertSign,cRLSign
+    -addext subjectKeyIdentifier=hash
+  args:
     creates: "{{ ssl_init_local_dir }}/ca.crt"
+  vars:
+    _subj: "/CN={{ ssl_init_ca_name }}{{ '/O=' + ssl_init_cert_o if ssl_init_cert_o else '' }}{{ '/C=' + ssl_init_cert_c if ssl_init_cert_c else '' }}"
   run_once: true  # noqa: run-once[task]
   delegate_to: localhost
   become: false

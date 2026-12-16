@@ -12,21 +12,23 @@
       -algorithm {{ ssl_init_key_algorithm }}
       -pkeyopt {{ 'ec_paramgen_curve:' + ssl_init_node_curve if ssl_init_key_algorithm == 'EC' else 'rsa_keygen_bits:' + ssl_init_rsa_key_size | string }}
       {{ '-pkeyopt ec_param_enc:named_curve' if ssl_init_key_algorithm == 'EC' else '' }}
-      -out {{ ssl_init_local_dir }}/client.key
+      -out {{ (ssl_init_local_dir ~ '/client.key') | quote }}
     creates: "{{ ssl_init_local_dir }}/client.key"
-  run_once: true
+  run_once: true  # noqa: run-once[task]
   delegate_to: localhost
   become: false
 
 - name: Generate client certificate signing request on control node
-  ansible.builtin.command:
-    cmd: >-
-      openssl req -new
-      -key {{ ssl_init_local_dir }}/client.key
-      -out {{ ssl_init_local_dir }}/client.csr
-      -subj "/CN=linstor-client{{ '/O=' + ssl_init_cert_o if ssl_init_cert_o else '' }}{{ '/C=' + ssl_init_cert_c if ssl_init_cert_c else '' }}"
+  ansible.builtin.command: >-
+    openssl req -new
+    -key {{ (ssl_init_local_dir ~ '/client.key') | quote }}
+    -out {{ (ssl_init_local_dir ~ '/client.csr') | quote }}
+    -subj {{ _subj | quote }}
+  args:
     creates: "{{ ssl_init_local_dir }}/client.pem"
-  run_once: true
+  vars:
+    _subj: "/CN=linstor-client{{ '/O=' + ssl_init_cert_o if ssl_init_cert_o else '' }}{{ '/C=' + ssl_init_cert_c if ssl_init_cert_c else '' }}"
+  run_once: true  # noqa: run-once[task]
   delegate_to: localhost
   become: false
 
@@ -56,14 +58,14 @@
   ansible.builtin.command:
     cmd: >-
       openssl x509 -req
-      -in {{ ssl_init_local_dir }}/client.csr
-      -CA {{ ssl_init_local_dir }}/ca.crt
-      -CAkey {{ ssl_init_local_dir }}/ca.key
+      -in {{ (ssl_init_local_dir ~ '/client.csr') | quote }}
+      -CA {{ (ssl_init_local_dir ~ '/ca.crt') | quote }}
+      -CAkey {{ (ssl_init_local_dir ~ '/ca.key') | quote }}
       -CAcreateserial
-      -out {{ ssl_init_local_dir }}/client.pem
+      -out {{ (ssl_init_local_dir ~ '/client.pem') | quote }}
       -days {{ ssl_init_cert_validity_days }}
       -{{ _ssl_init_signature_digest }}
-      -extfile {{ ssl_init_local_dir }}/openssl-client.cnf
+      -extfile {{ (ssl_init_local_dir ~ '/openssl-client.cnf') | quote }}
       -extensions v3_client
     creates: "{{ ssl_init_local_dir }}/client.pem"
   run_once: true  # noqa: run-once[task]
@@ -114,10 +116,10 @@
   ansible.builtin.command:
     cmd: >-
       keytool -importcert -noprompt
-      -keystore {{ ssl_init_dir }}/truststore_client.jks
-      -storepass {{ ssl_init_truststore_password }}
+      -keystore {{ (ssl_init_dir ~ '/truststore_client.jks') | quote }}
+      -storepass {{ ssl_init_truststore_password | quote }}
       -alias linstor-client
-      -file {{ ssl_init_dir }}/client.pem
+      -file {{ (ssl_init_dir ~ '/client.pem') | quote }}
     creates: "{{ ssl_init_dir }}/truststore_client.jks"
   when: inventory_hostname in groups['linstor_controllers']
   register: _ssl_init_client_truststore

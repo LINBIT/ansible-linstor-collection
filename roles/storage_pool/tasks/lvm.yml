@@ -7,7 +7,7 @@
       - hardware
 
 - name: List mount points on storage pool backing disks
-  ansible.builtin.command: lsblk --noheadings --raw --output MOUNTPOINT {{ item.1 }}
+  ansible.builtin.command: lsblk --noheadings --raw --output MOUNTPOINT {{ item.1 | quote }}
   when:
     (item.0.vg not in ansible_facts['lvm']['vgs']) or
     (item.0.wipefs_force | default(storage_pool_defaults.wipefs_force) | bool)
@@ -32,7 +32,7 @@
 
 # Don't wipe out physical volumes if the volume group is already enumerated
 - name: Run wipefs on storage pool backing disks
-  ansible.builtin.command: wipefs -afq {{ item.1 }}
+  ansible.builtin.command: wipefs -afq {{ item.1 | quote }}
   when:
     (item.0.vg not in ansible_facts['lvm']['vgs']) or
     (item.0.wipefs_force | default(storage_pool_defaults.wipefs_force) | bool)

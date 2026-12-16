@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    storage_pool - the ``lsblk`` and ``wipefs`` commands quote the backing disk paths, so a
+    ``physical_devices`` path with a space, a quote, or a ``\x20`` escape such as a
+    ``/dev/disk/by-partlabel`` link reaches the command unchanged.

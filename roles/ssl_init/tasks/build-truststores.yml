@@ -21,13 +21,13 @@
         cert="${cert}${line}"$'\n'
         if [ "$line" = "-----END CERTIFICATE-----" ]; then
           printf '%s' "$cert" | keytool -importcert -noprompt \
-            -keystore {{ ssl_init_dir }}/certificates.jks \
-            -storepass {{ ssl_init_truststore_password }} \
+            -keystore {{ (ssl_init_dir ~ '/certificates.jks') | quote }} \
+            -storepass {{ ssl_init_truststore_password | quote }} \
             -alias "linstor-ca-${n}"
           cert=""
           n=$((n+1))
         fi
-      done < {{ ssl_init_dir }}/ca.crt
+      done < {{ (ssl_init_dir ~ '/ca.crt') | quote }}
     executable: /bin/bash
     creates: "{{ ssl_init_dir }}/certificates.jks"
   register: _ssl_init_truststore

@@ -9,3 +9,14 @@ breaking_changes:
     ``linstor_client_config_file`` to its own path but left ``ssl_init_local_dir``
     at the default must set ``ssl_init_local_dir: ~/.config/linstor/ssl``
     explicitly, or the next run finds no CA key there and generates a new CA.
+bugfixes:
+  - >-
+    ssl_init - the ``openssl`` and ``keytool`` commands quote ``ssl_init_local_dir``,
+    ``ssl_init_dir``, and the keystore and truststore passwords, so a path or password with a
+    space or a quote, such as a ``linstor_client_config_file`` in a stack folder with a space in
+    its path, reaches the command as one argument.
+  - >-
+    ssl_init - the ``openssl req`` commands pass the certificate subject as one argument, so a
+    double quote in ``ssl_init_ca_name``, ``ssl_init_cert_o``, ``ssl_init_cert_ou``, or
+    ``ssl_init_cert_c`` reaches the subject, where it was dropped or failed the command with
+    ``No closing quotation``.
