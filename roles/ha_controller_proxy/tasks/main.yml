@@ -52,7 +52,6 @@
         src: linstor-haproxy.cfg.j2
         dest: "{{ _ha_controller_proxy_config }}"
         owner: root
-        group: root
         mode: '0644'
       notify: restart_ha_controller_proxy
 

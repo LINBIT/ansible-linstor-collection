@@ -91,7 +91,6 @@
     src: "{{ ssl_init_local_dir }}/client.pem"
     dest: "{{ ssl_init_dir }}/client.pem"
     owner: root
-    group: root
     mode: '0644'
   register: _ssl_init_client_pem_push
 
@@ -100,7 +99,6 @@
     src: "{{ ssl_init_local_dir }}/client.key"
     dest: "{{ ssl_init_dir }}/client.key"
     owner: root
-    group: root
     mode: '0600'
   no_log: true
 

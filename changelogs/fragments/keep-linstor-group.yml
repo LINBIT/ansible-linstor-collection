@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    client_install, ha_controller_proxy, ssl_init - leave the group of the files and directories in
+    ``/etc/linstor`` as it is. Since LINSTOR 1.34.0 the controller unit changes ``/etc/linstor`` to
+    group ``linstor`` on every start, and the roles set it back to ``root``. A run on a node with a
+    started controller reported changes, and ssl_init then rebuilt the node's keystore and
+    truststore.

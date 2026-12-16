@@ -6,7 +6,6 @@
     path: /etc/linstor
     state: directory
     owner: root
-    group: root
     mode: '0755'
 
 - name: Setup linstor-client.conf
@@ -14,7 +13,6 @@
     src: "linstor-client.j2"
     dest: /etc/linstor/linstor-client.conf
     owner: root
-    group: root
     mode: '0644'
   # World-readable, so never with the token, even when the inventory sets one
   vars:
