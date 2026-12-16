@@ -4,3 +4,7 @@ bugfixes:
   - >-
     ssl_init - a first deploy with mTLS no longer fails waiting for the controller, because the
     client configuration gets the client certificate before the controller restarts.
+  - >-
+    ssl_init - with mTLS, a rerun on a control node that already has the signed ``client.pem``
+    no longer makes a new client certificate signing request and deletes it again, so the client
+    certificate tasks report no changes.
