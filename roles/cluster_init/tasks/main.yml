@@ -76,6 +76,11 @@
         - linstor_registration
   when: cluster_init_repo_access == 'customer'
 
+- name: End the host where check mode only simulated the LINBIT repository
+  tags: always
+  ansible.builtin.meta: end_host
+  when: linbit_repo_simulated | default(false) | bool
+
 - name: Install LINSTOR satellite
   tags:
     - linstor
@@ -105,10 +110,14 @@
   ansible.builtin.set_fact:
     _cluster_init_no_controller: >-
       {{ ansible_check_mode
-         and groups['linstor_controllers'] | map('extract', hostvars)
-             | selectattr('_controller_install_packages', 'defined')
-             | map(attribute='_controller_install_packages')
-             | select('changed') | list | length > 0 }}
+         and (groups['linstor_controllers'] | map('extract', hostvars)
+                | selectattr('_controller_install_packages', 'defined')
+                | map(attribute='_controller_install_packages')
+                | select('changed') | list | length > 0
+              or groups['linstor_controllers'] | map('extract', hostvars)
+                | selectattr('linbit_repo_simulated', 'defined')
+                | map(attribute='linbit_repo_simulated') | map('bool')
+                | select | list | length > 0) }}
   run_once: true  # noqa: run-once[task]
 
 - name: Configure LINSTOR SSL/TLS
