@@ -155,8 +155,7 @@
 # A node whose certificate no longer covers its names and addresses, such as a satellite that
 # became a controller, gets a new certificate, and a new controller gets the HTTPS settings
 - name: Read the names and addresses the certificate of this node covers
-  ansible.builtin.command:
-    argv: [openssl, x509, -in, "{{ ssl_init_dir }}/node.crt", -noout, -ext, subjectAltName]
+  ansible.builtin.command: openssl x509 -in {{ (ssl_init_dir ~ '/node.crt') | quote }} -noout -ext subjectAltName
   register: _ssl_init_node_san
   changed_when: false
   failed_when: false
@@ -166,8 +165,7 @@
     - ssl_init_generate_certs | bool
 
 - name: Read the HTTPS keystore setting of the controller
-  ansible.builtin.command:
-    argv: [grep, -E, '^ *keystore *=', /etc/linstor/linstor.toml]
+  ansible.builtin.command: grep -E '^ *keystore *=' /etc/linstor/linstor.toml
   register: _ssl_init_https_keystore
   changed_when: false
   failed_when: false
