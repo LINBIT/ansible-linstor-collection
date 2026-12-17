@@ -67,9 +67,9 @@ ansible-playbook -i three-node-lvm-thin.yaml deploy_linstor.yml
 ```
 
 Every inventory sets `linstor_api_delegate` to the first controller, so the control node does not need `python-linstor` and reaches the cluster over SSH alone, as [Reaching the cluster](../../docs/control-node.md#reaching-the-cluster) explains.
-Every inventory also sets `linstor_client_config_file` to a `linstor` folder beside the inventory, so each cluster keeps its own LINSTOR client configuration and auth token on the control node.
+Every inventory also sets `linstor_client_config_file` to a file beside the inventory, so each cluster keeps its own LINSTOR client configuration and auth token on the control node.
 Without that path, every cluster deployed from one control node shares `~/.config/linstor/linstor-client.conf`, and each deployment replaces it.
-The folder holds the auth token, so keep it out of version control.
+The file holds the auth token, so keep it out of version control.
 The [Control node configuration](../../roles/client_install/README.md#control-node-configuration) section of the `client_install` README describes both settings.
 
 > [!TIP]

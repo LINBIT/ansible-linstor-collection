@@ -42,13 +42,13 @@ To keep the clusters apart, give each cluster its own folder with its own invent
 ```yaml
 all:
   vars:
-    linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
+    linstor_client_config_file: "{{ inventory_dir }}/linstor-client.conf"
 ```
 
 The collection's action plugin passes the same path to every `linbit.linstor` module that runs on the control node as its `config_file` option, so you do not set it on each task.
 The `ssl_init` role keeps the CA and certificates in the `ssl` folder beside that file, `ssl_init_local_dir`, so the same path keeps each cluster's CA apart too.
-The folder holds an auth token and a CA private key, so keep it out of version control.
-If you add the folder to your Git ignore rules, `git clean -x` deletes it, and with it the only control node copy of the token and the CA key.
+The file holds an auth token and the `ssl` folder a CA private key, so keep both out of version control.
+If you add them to your Git ignore rules, `git clean -x` deletes them, and with them the only control node copy of the token and the CA key.
 When moving an existing token-authenticated cluster to a new path, copy its current `linstor-client.conf` there first, because the role does not carry the token over from the old location.
 
 ### Delegating the LINSTOR API calls

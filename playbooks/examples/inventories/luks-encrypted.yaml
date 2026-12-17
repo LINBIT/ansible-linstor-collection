@@ -43,7 +43,7 @@ all:
     linstor_api_delegate: "{{ groups['linstor_controllers'][0] }}"
 
     # Keep this cluster's client configuration and auth token in its own folder, apart from other clusters
-    linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
+    linstor_client_config_file: "{{ inventory_dir }}/linstor-client.conf"
 
     # The controller creates the LINSTOR master passphrase from this value and unlocks it on every start
     # Define vault_linstor_master_passphrase with ansible-vault, and run the playbook with --ask-vault-pass

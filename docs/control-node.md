@@ -45,16 +45,16 @@ The example inventories in the [Quick start](../playbooks/examples/README.md) th
 
 By default, every cluster that one control node deploys shares one LINSTOR client configuration and one CA folder: `~/.config/linstor/linstor-client.conf` and `~/.config/linstor/ssl`.
 Each deployment then replaces the previous cluster's controller list, auth token and CA.
-To keep the clusters apart, give each one a folder of its own beside its inventory, as the [Quick start](../playbooks/examples/README.md) inventories do.
+To keep the clusters apart, give each one a folder of its own for its inventory and client configuration, as the [Quick start](../playbooks/examples/README.md) inventories do.
 
 ```yaml
 all:
   vars:
-    linstor_client_config_file: "{{ inventory_dir }}/linstor/linstor-client.conf"
+    linstor_client_config_file: "{{ inventory_dir }}/linstor-client.conf"
 ```
 
 The `ssl_init` role keeps the cluster's CA and certificates in the `ssl` folder beside that file.
-The folder holds the auth token and, with SSL, the CA key, so keep it out of version control.
+The file holds the auth token and, with SSL, the `ssl` folder holds the CA key, so keep both out of version control.
 The [Control node configuration](../roles/client_install/README.md#control-node-configuration) section of the `client_install` README describes both settings in detail.
 
 ## Running Ansible from a LINSTOR cluster node
