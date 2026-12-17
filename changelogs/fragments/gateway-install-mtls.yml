@@ -6,3 +6,8 @@ bugfixes:
     certificate to the controller, from a ``0600`` environment file that a systemd drop-in loads.
     It sent no client certificate before, so the controller closed the connection and every
     LINSTOR Gateway command failed with ``EOF``.
+  - >-
+    gateway_install - with ``linstor_ssl_mtls`` on a cluster that runs SSL without mTLS, the role
+    stops with a message that says to run ``ssl_init`` with ``linstor_ssl_mtls`` first, because no
+    node has the ``ssl_init`` client certificate there. In check mode, it skips the client
+    certificate when ``ssl_init`` has not created it yet.

@@ -1,24 +1,48 @@
 # SPDX-License-Identifier: MIT
 ---
-- name: Read the ssl_init client certificate and key
-  ansible.builtin.slurp:
-    src: "{{ item }}"
+- name: Check for the ssl_init client certificate and key
+  ansible.builtin.stat:
+    path: "{{ item }}"
   loop:
     - "{{ _gateway_install_ssl_init_client_cert }}"
     - "{{ _gateway_install_ssl_init_client_key }}"
-  register: _gw_client_pem
-  no_log: true
+  register: _gw_client_files
 
-# golinstor reads LS_USER_CERTIFICATE and LS_USER_KEY as PEM content, and a 0600 file keeps the key out of systemctl show
+# Check mode stops short of ssl_init creating the files, so a dry run skips them instead
+- name: Assert the ssl_init client certificate and key exist
+  ansible.builtin.assert:
+    that: _gw_client_files_missing | length == 0
+    fail_msg: >-
+      linstor_ssl_mtls is true, but {{ _gw_client_files_missing | join(' and ') }}
+      is missing on this node, so the cluster does not run mTLS yet. Run the ssl_init role, or cluster_init
+      with linstor_ssl, with linstor_ssl_mtls set to true first: it adds mTLS to a cluster that runs SSL.
+    quiet: true
+  vars:
+    _gw_client_files_missing: "{{ _gw_client_files.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+  when: not ansible_check_mode
+
 - name: Write the client certificate environment file
-  ansible.builtin.copy:
-    content: |
-      LS_USER_CERTIFICATE="{{ _gw_client_pem.results[0].content | b64decode | trim }}"
-      LS_USER_KEY="{{ _gw_client_pem.results[1].content | b64decode | trim }}"
-    dest: "{{ _gateway_install_client_cert_env }}"
-    mode: '0600'
-  no_log: true
-  notify: restart_linstor_gateway
+  when: _gw_client_files.results | rejectattr('stat.exists') | list | length == 0
+  block:
+    - name: Read the ssl_init client certificate and key
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - "{{ _gateway_install_ssl_init_client_cert }}"
+        - "{{ _gateway_install_ssl_init_client_key }}"
+      register: _gw_client_pem
+      no_log: true
+
+    # golinstor reads LS_USER_CERTIFICATE and LS_USER_KEY as PEM content, and a 0600 file keeps the key out of systemctl show
+    - name: Write the client certificate and key to the environment file
+      ansible.builtin.copy:
+        content: |
+          LS_USER_CERTIFICATE="{{ _gw_client_pem.results[0].content | b64decode | trim }}"
+          LS_USER_KEY="{{ _gw_client_pem.results[1].content | b64decode | trim }}"
+        dest: "{{ _gateway_install_client_cert_env }}"
+        mode: '0600'
+      no_log: true
+      notify: restart_linstor_gateway
 
 - name: Create the linstor-gateway drop-in directory
   ansible.builtin.file:
