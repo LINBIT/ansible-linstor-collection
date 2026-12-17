@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ha_database, ha_gateway - the DRBD Reactor promoter configs leave ``adjust-resource-on-start``
+    at its default, so DRBD Reactor waits for the backing devices of each resource and brings it
+    up when it starts.
+    Before, the configs turned it off, so after a cold start of every node ``linstor_db`` came up
+    only through the first promotion attempt, which does not wait for the backing device.
+    When the LVM volume was not active yet, ``linstor_db`` could stay down, and the LINSTOR
+    controller with it.
+    A cluster converted earlier keeps the setting in ``/etc/drbd-reactor.d/linstor_db.toml``:
+    delete the line there, and DRBD Reactor uses the default from its next start.

@@ -16,7 +16,6 @@
     [promoter.resources.{{ _resource }}]
       on-drbd-demote-failure = "reboot-immediate"
       on-disk-detach = "fail-over"
-      adjust-resource-on-start = false
       runner = "systemd"
       stop-services-on-exit = true
       target-as = "BindsTo"
