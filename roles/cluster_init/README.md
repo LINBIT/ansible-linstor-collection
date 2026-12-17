@@ -36,7 +36,7 @@ The following inventory groups are used:
 | `cluster_init_deploy_resource_groups` | `true` | Create resource groups from the `linstor_resource_groups` inventory variable |
 | `cluster_init_ha_database` | `true` | Convert LINSTOR database to HA. Auto-skips unless at least 2 combined controller+satellite nodes and at least 3 total satellites exist |
 | `linstor_ssl` | `false` | Encrypt all LINSTOR communication (HTTPS REST API + satellite SSL). The roles `cluster_init` runs and the `controller_env` lookup read the same variable |
-| `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role leaves token authentication off |
+| `linstor_ssl_mtls` | `false` | Restrict REST API to clients with a valid certificate (requires `linstor_ssl: true`). The `ssl_init` role reads it as the default of `ssl_init_https_mtls`, and the `auth_init` role leaves token authentication off; on a running cluster that already uses token authentication, `ssl_init` stops instead |
 | `cluster_init_network_check` | `false` | Before anything is installed, check that each node has the addresses LINSTOR and DRBD use, see [Address check](#address-check) |
 | `cluster_init_network_check_subnets` | `false` | With `cluster_init_network_check`, also require one subnet for the registration addresses and one for the `replication_ip` addresses, see [Address check](#address-check) |
 | `cluster_init_token_auth` | `true` | Require token authentication for the REST API; the `auth_init` role is skipped on controllers older than version 1.34.0. Set to `false` to disable |

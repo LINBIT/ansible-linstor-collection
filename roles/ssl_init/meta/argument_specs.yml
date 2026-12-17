@@ -29,7 +29,17 @@ argument_specs:
         description:
           - Enable client certificate authentication for the REST API.
           - Defaults to the C(linstor_ssl_mtls) inventory variable.
-          - Requires O(ssl_init_https) to be true.
+          - Requires O(ssl_init_https) and O(ssl_init_generate_certs) to be true.
+          - The role stops on a cluster that uses LINSTOR token authentication and does not run mTLS
+            yet, because token authentication and mTLS are alternatives.
+      ssl_init_force_reconfigure:
+        type: bool
+        default: false
+        description:
+          - Run the SSL setup also on nodes the role finds already configured, for example to restore
+            a LINSTOR configuration file or the operating system trust store after a change by hand.
+          - Every step reuses the CA, certificates, keystores and settings that are in place, so
+            only missing parts change, and only a changed part restarts a LINSTOR service.
       ssl_init_generate_certs:
         type: bool
         default: true

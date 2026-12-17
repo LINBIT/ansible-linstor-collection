@@ -22,6 +22,7 @@
     - not _ssl_init_local_ca_key.stat.exists
     - _ssl_init_ca_key_holders | length > 0
     - ssl_init_save_ca_control_node | bool
+      or ssl_init_force_reconfigure | bool
       or ansible_play_hosts | map('extract', hostvars, '_ssl_init_already_configured') | map('bool') | reject | list | length > 0
       or (ssl_init_save_ca_controllers | bool
           and _ssl_init_ca_key_holders | length < groups['linstor_controllers'] | length)

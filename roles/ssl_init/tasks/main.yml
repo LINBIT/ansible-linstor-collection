@@ -118,6 +118,13 @@
   become: false
   run_once: true  # noqa: run-once[task]
 
+- name: Copy the client certificate of the cluster to control node
+  ansible.builtin.include_tasks: fetch-client-cert.yml
+  when:
+    - _ssl_init_cluster_ca.content is defined
+    - ssl_init_https_mtls | bool
+    - ssl_init_generate_certs | bool
+
 - name: Stat local client cert for mTLS
   ansible.builtin.stat:
     path: "{{ ssl_init_local_dir }}/client.pem"
@@ -138,6 +145,27 @@
     linstor_client_certfile: "{{ (ssl_init_local_dir + '/client.pem') if _ssl_init_local_client_cert.stat.exists | default(false) else '' }}"
     linstor_client_keyfile: "{{ (ssl_init_local_dir + '/client.key') if _ssl_init_local_client_cert.stat.exists | default(false) else '' }}"
   when: _ssl_init_cluster_ca.content is defined
+
+- name: Read whether the controller uses token authentication
+  linbit.linstor.controller_info:
+  when:
+    - ssl_init_https_mtls | bool
+    - _ssl_init_cluster_ca.content is defined
+  delegate_to: "{{ linstor_api_delegate }}"
+  environment:
+    LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+  register: _ssl_init_controller_props
+  run_once: true  # noqa: run-once[task]
+  failed_when: false
+
+# Token authentication saves a satellite token on every satellite, also when the controller API cannot be reached
+- name: Check for the token of token authentication on the satellite
+  ansible.builtin.stat:
+    path: /var/lib/linstor.d/auth.json
+  when:
+    - ssl_init_https_mtls | bool
+    - inventory_hostname in groups['linstor_satellites']
+  register: _ssl_init_satellite_token
 
 - name: Check if satellite SSL is already active
   linbit.linstor.node_info:
@@ -175,6 +203,63 @@
     - ssl_init_https | bool
     - inventory_hostname in groups['linstor_controllers']
 
+- name: Read the HTTPS truststore setting of the controller
+  ansible.builtin.command: grep -E '^ *truststore *=' /etc/linstor/linstor.toml
+  when:
+    - _ssl_init_local_check.stat.exists
+    - ssl_init_https_mtls | bool
+    - inventory_hostname in groups['linstor_controllers']
+  register: _ssl_init_https_truststore
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check the client truststore of the controller for the cluster CA
+  ansible.builtin.command: >-
+    keytool -list
+    -keystore {{ (ssl_init_dir ~ '/truststore_client.jks') | quote }}
+    -storepass {{ ssl_init_truststore_password | quote }}
+    -alias linstor-ca
+  when:
+    - _ssl_init_local_check.stat.exists
+    - ssl_init_https_mtls | bool
+    - inventory_hostname in groups['linstor_controllers']
+  register: _ssl_init_client_truststore_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: "{{ ssl_init_no_log | bool }}"
+
+# A cluster that already runs mTLS keeps it, also with token authentication
+- name: Assert the cluster does not use token authentication for mTLS
+  ansible.builtin.assert:
+    that: not (ssl_init_https_mtls | bool and _ssl_init_token_auth | bool and not (_ssl_init_has_mtls | bool))
+    fail_msg: >-
+      linstor_ssl_mtls is true, but this cluster uses LINSTOR token authentication.
+      Token authentication and mTLS are alternative ways to authenticate REST API clients,
+      and the role does not turn token authentication off on a running cluster.
+      Set linstor_ssl_mtls to false for this cluster, or deploy a new cluster with linstor_ssl_mtls true.
+    quiet: true
+  vars:
+    _ssl_init_token_auth: >-
+      {{ (_ssl_init_controller_props.properties | default({})).get('Auth/TokenAuthenticationEnabled', 'false') | bool
+         or groups['linstor_satellites'] | map('extract', hostvars)
+            | map(attribute='_ssl_init_satellite_token', default={}) | map(attribute='stat', default={})
+            | map(attribute='exists', default=false) | select | list | length > 0 }}
+    _ssl_init_has_mtls: >-
+      {{ groups['linstor_controllers'] | map('extract', hostvars)
+         | map(attribute='_ssl_init_https_truststore', default={}) | map(attribute='rc', default=1)
+         | select('equalto', 0) | list | length > 0 }}
+  run_once: true  # noqa: run-once[task]
+
+- name: Check for the mTLS client certificate on this node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_dir }}/client.pem"
+  when:
+    - _ssl_init_local_check.stat.exists
+    - ssl_init_https_mtls | bool
+  register: _ssl_init_node_client_cert
+
 - name: Set SSL already configured fact
   ansible.builtin.set_fact:
     _ssl_init_already_configured: >-
@@ -187,7 +272,12 @@
          (not ssl_init_generate_certs | bool or
           _ssl_init_san | linbit.linstor.san_missing(_ssl_init_node_san.stdout | default('')) | length == 0) and
          (not ssl_init_https | bool or inventory_hostname not in groups['linstor_controllers'] or
-          _ssl_init_https_keystore.rc | default(1) == 0) }}
+          _ssl_init_https_keystore.rc | default(1) == 0) and
+         (not ssl_init_https_mtls | bool or
+          (_ssl_init_node_client_cert.stat.exists | default(false) and
+           (inventory_hostname not in groups['linstor_controllers'] or
+            (_ssl_init_https_truststore.rc | default(1) == 0 and
+             _ssl_init_client_truststore_check.rc | default(1) == 0)))) }}
 
 - name: Fetch the CA key when the control node lacks it
   ansible.builtin.include_tasks: fetch-ca-key.yml
@@ -197,7 +287,7 @@
   block:
     - name: Initialize SSL/TLS
       ansible.builtin.include_tasks: initialize-ssl.yml
-      when: not (_ssl_init_already_configured | bool)
+      when: not (_ssl_init_already_configured | bool) or ssl_init_force_reconfigure | bool
 
     - name: Save the CA key on the controllers
       ansible.builtin.include_tasks: save-ca-key.yml

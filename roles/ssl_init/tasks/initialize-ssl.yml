@@ -32,6 +32,15 @@
     quiet: true
   when: ssl_init_https_mtls | bool
 
+- name: Assert ssl_init_generate_certs is true when ssl_init_https_mtls is true
+  ansible.builtin.assert:
+    that: ssl_init_generate_certs | bool
+    fail_msg: >-
+      ssl_init_https_mtls requires ssl_init_generate_certs to be true, because the role signs the
+      client certificate with the CA key of its own private CA.
+    quiet: true
+  when: ssl_init_https_mtls | bool
+
 # set_fact persists across plays in the same run, so a second invocation
 # of ssl_init would otherwise append to the prior list.
 - name: Reset active controller list

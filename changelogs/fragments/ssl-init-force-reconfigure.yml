@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    ssl_init - the new ``ssl_init_force_reconfigure`` option runs the SSL setup also on nodes the
+    role finds already configured, for example to restore a LINSTOR configuration file changed by
+    hand. Every step reuses what is in place, so only missing parts change.
+  - >-
+    ssl_init - a control node without the certificate of a node or without the mTLS client
+    certificate, such as one that took over the cluster, copies them from the nodes when the
+    cluster CA signed them, instead of signing new certificates and restarting the LINSTOR services.
+bugfixes:
+  - >-
+    ssl_init - a rerun with ``linstor_ssl_mtls`` on a cluster that runs SSL without mTLS or token
+    authentication now adds mTLS. It skipped every node that already ran SSL before, so no client
+    certificate was made and the controller kept accepting HTTPS connections without one.
+  - >-
+    ssl_init - stops with a message when ``ssl_init_https_mtls`` is true and
+    ``ssl_init_generate_certs`` is false, because the role signs the client certificate with the
+    key of its own private CA. It configured the controller to require a client certificate that
+    no run created before.
+  - >-
+    ssl_init - stops before any change when ``linstor_ssl_mtls`` is true on a cluster that uses
+    LINSTOR token authentication and does not run mTLS yet. Token authentication and mTLS are
+    alternatives, and the role does not turn token authentication off on a running cluster.
+  - >-
+    ssl_init - with mTLS, the client truststore of the controller now holds the cluster CA instead
+    of the client certificate, so the controller names the CA when it asks for a client
+    certificate. Go clients send a certificate only for an issuer the controller names, so the
+    LINSTOR Gateway daemon sent none before and every call failed with ``EOF``. A run on a cluster
+    with the old truststore rebuilds it and restarts the controller once.

@@ -4,6 +4,7 @@
 ssl_init_https: true
 ssl_init_satellite: true
 ssl_init_https_mtls: "{{ linstor_ssl_mtls | default(false) | bool }}"
+ssl_init_force_reconfigure: false
 
 # Private CA
 ssl_init_ca_name: "LINSTOR CA"

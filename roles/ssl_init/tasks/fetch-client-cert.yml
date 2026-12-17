@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Check for the client certificate and key on control node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/{{ item }}"
+  loop:
+    - client.pem
+    - client.key
+  register: _ssl_init_local_client_files
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+
+- name: Check for the client key on the controllers
+  ansible.builtin.stat:
+    path: "{{ ssl_init_dir }}/client.key"
+  when: _ssl_init_local_client_files.results | rejectattr('stat.exists') | list | length > 0
+  loop: "{{ groups['linstor_controllers'] }}"
+  register: _ssl_init_controller_client_files
+  delegate_to: "{{ item }}"
+  run_once: true  # noqa: run-once[task]
+
+- name: Copy the client certificate and key of the cluster to control node
+  ansible.builtin.fetch:
+    src: "{{ ssl_init_dir }}/{{ item }}"
+    dest: "{{ ssl_init_local_dir }}/{{ item }}"
+    flat: true
+  vars:
+    _ssl_init_client_holders: >-
+      {{ _ssl_init_controller_client_files.results | default([]) | selectattr('stat', 'defined')
+         | selectattr('stat.exists') | map(attribute='item') | list }}
+  when: _ssl_init_client_holders | length > 0
+  loop:
+    - client.pem
+    - client.key
+  register: _ssl_init_client_files_fetch
+  delegate_to: "{{ _ssl_init_client_holders | first | default(groups['linstor_controllers'][0]) }}"
+  run_once: true  # noqa: run-once[task]
+
+- name: Verify the copied client certificate against the CA
+  ansible.builtin.command: >-
+    openssl verify
+    -CAfile {{ (ssl_init_local_dir ~ '/ca.crt') | quote }}
+    {{ (ssl_init_local_dir ~ '/client.pem') | quote }}
+  when: _ssl_init_client_files_fetch is changed  # noqa: no-handler
+  register: _ssl_init_client_cert_verify
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+
+- name: Discard the copied client certificate and key when the CA did not sign them
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ item }}"
+    state: absent
+  when: _ssl_init_client_cert_verify.rc | default(0) != 0
+  loop:
+    - client.pem
+    - client.key
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]
+
+- name: Restrict the copied client key file mode on control node
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/client.key"
+    mode: '0600'
+  when:
+    - _ssl_init_client_cert_verify.rc | default(1) == 0
+    - not ansible_check_mode
+  delegate_to: localhost
+  become: false
+  run_once: true  # noqa: run-once[task]

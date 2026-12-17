@@ -11,6 +11,67 @@
   delegate_to: localhost
   become: false
 
+- name: Check for the node certificate on control node before reusing the one on the node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  register: _ssl_init_local_node_crt_first
+  delegate_to: localhost
+  become: false
+
+- name: Check for the node certificate and key on the node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_dir }}/{{ item }}"
+  when: not _ssl_init_local_node_crt_first.stat.exists
+  loop:
+    - node.crt
+    - node.key
+  register: _ssl_init_node_files
+
+- name: Copy the node certificate and key of the node to control node
+  ansible.builtin.fetch:
+    src: "{{ ssl_init_dir }}/{{ item }}"
+    dest: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/{{ item }}"
+    flat: true
+  when: _ssl_init_node_files.results | selectattr('stat', 'defined') | selectattr('stat.exists') | list | length == 2
+  loop:
+    - node.crt
+    - node.key
+  register: _ssl_init_node_files_fetch
+
+- name: Verify the copied node certificate against the CA
+  ansible.builtin.command: >-
+    openssl verify
+    -CAfile {{ (ssl_init_local_dir ~ '/ca.crt') | quote }}
+    {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.crt') | quote }}
+  when: _ssl_init_node_files_fetch is changed  # noqa: no-handler
+  register: _ssl_init_node_crt_verify
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+- name: Discard the copied node certificate and key when the CA did not sign them
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/{{ item }}"
+    state: absent
+  when: _ssl_init_node_crt_verify.rc | default(0) != 0
+  loop:
+    - node.crt
+    - node.key
+  delegate_to: localhost
+  become: false
+
+- name: Restrict the copied node key file mode on control node
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.key"
+    mode: '0600'
+  when:
+    - _ssl_init_node_crt_verify.rc | default(1) == 0
+    - not ansible_check_mode
+  delegate_to: localhost
+  become: false
+
 - name: Check if node certificate already exists on control node
   ansible.builtin.stat:
     path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
@@ -132,12 +193,24 @@
     owner: root
     mode: '0755'
 
+# Check mode does not create these files, so a dry run skips the pushes of the missing ones
+- name: Check for the CA and node certificates on control node
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ ssl_init_local_dir }}/ca.crt"
+    - "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  register: _ssl_init_push_sources
+  delegate_to: localhost
+  become: false
+
 - name: Push CA certificate to managed node
   ansible.builtin.copy:
     src: "{{ ssl_init_local_dir }}/ca.crt"
     dest: "{{ ssl_init_dir }}/ca.crt"
     owner: root
     mode: '0644'
+  when: not ansible_check_mode or _ssl_init_push_sources.results[0].stat.exists
   register: _ssl_init_ca_push
 
 - name: Push node certificate to managed node
@@ -146,6 +219,7 @@
     dest: "{{ ssl_init_dir }}/node.crt"
     owner: root
     mode: '0644'
+  when: not ansible_check_mode or _ssl_init_push_sources.results[1].stat.exists
   register: _ssl_init_node_crt_push
 
 - name: Push node key to managed node
@@ -154,5 +228,6 @@
     dest: "{{ ssl_init_dir }}/node.key"
     owner: root
     mode: '0600'
+  when: not ansible_check_mode or _ssl_init_push_sources.results[1].stat.exists
   register: _ssl_init_node_key_push
   no_log: true

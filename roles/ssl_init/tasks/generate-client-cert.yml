@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: MIT
 ---
-# Generate a CA-signed client certificate on the Ansible control node for
-# mTLS authentication. The client key never leaves the control node.
-# Controllers receive only the public client cert to build their truststore.
-
 # ec_param_enc must follow the curve option - LibreSSL (macOS) defaults to explicit params, which Java rejects
 - name: Generate client private key on control node
   ansible.builtin.command: >-
@@ -85,14 +81,14 @@
 
 # Distribute client cert + key to all cluster nodes so admins SSH-ing in
 # can use the linstor CLI with mTLS. Controllers additionally get a truststore
-# to verify incoming client connections.
+# of the CA to verify incoming client connections.
 - name: Distribute client certificate to all cluster nodes
   ansible.builtin.copy:
     src: "{{ ssl_init_local_dir }}/client.pem"
     dest: "{{ ssl_init_dir }}/client.pem"
     owner: root
     mode: '0644'
-  register: _ssl_init_client_pem_push
+  when: not ansible_check_mode or _ssl_init_local_client_pem.stat.exists
 
 - name: Distribute client key to all cluster nodes
   ansible.builtin.copy:
@@ -100,28 +96,44 @@
     dest: "{{ ssl_init_dir }}/client.key"
     owner: root
     mode: '0600'
+  when: not ansible_check_mode or _ssl_init_local_client_pem.stat.exists
   no_log: true
 
-- name: Remove stale client truststore when pushed client cert changed
+- name: Check the client truststore of the controller for the cluster CA
+  ansible.builtin.command: >-
+    keytool -list
+    -keystore {{ (ssl_init_dir ~ '/truststore_client.jks') | quote }}
+    -storepass {{ ssl_init_truststore_password | quote }}
+    -alias linstor-ca
+  when: inventory_hostname in groups['linstor_controllers']
+  register: _ssl_init_client_truststore_ca
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: "{{ ssl_init_no_log | bool }}"
+
+- name: Remove a client truststore that lacks the cluster CA
   ansible.builtin.file:
     path: "{{ ssl_init_dir }}/truststore_client.jks"
     state: absent
-  when:  # noqa: no-handler
+  when:
     - inventory_hostname in groups['linstor_controllers']
-    - _ssl_init_client_pem_push.changed
+    - _ssl_init_client_truststore_ca.rc != 0 or _ssl_init_ca_push.changed | default(false)
 
+# The CA, not the client certificate: Go clients such as LINSTOR Gateway send a certificate only when the controller names its issuer
 - name: Build client truststore on controller nodes
   ansible.builtin.command: >-
     keytool -importcert -noprompt
     -keystore {{ (ssl_init_dir ~ '/truststore_client.jks') | quote }}
     -storepass {{ ssl_init_truststore_password | quote }}
-    -alias linstor-client
-    -file {{ (ssl_init_dir ~ '/client.pem') | quote }}
+    -alias linstor-ca
+    -file {{ (ssl_init_dir ~ '/ca.crt') | quote }}
   args:
     creates: "{{ ssl_init_dir }}/truststore_client.jks"
   when: inventory_hostname in groups['linstor_controllers']
   register: _ssl_init_client_truststore
   no_log: "{{ ssl_init_no_log | bool }}"
+  notify: ssl_controller_changed
 
 - name: Restrict client truststore file mode
   ansible.builtin.file:

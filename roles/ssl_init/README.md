@@ -41,7 +41,8 @@ Java `keytool` must be available on all cluster nodes (installed by the `linstor
 |---|---|---|
 | `ssl_init_https` | `true` | Enable HTTPS on the LINSTOR REST API (port 3371) |
 | `ssl_init_satellite` | `true` | Enable SSL for controller-to-satellite communication (port 3367) |
-| `ssl_init_https_mtls` | `{{ linstor_ssl_mtls \| default(false) }}` | Enable client certificate authentication for the REST API (requires `ssl_init_https`) |
+| `ssl_init_https_mtls` | `{{ linstor_ssl_mtls \| default(false) }}` | Enable client certificate authentication for the REST API (requires `ssl_init_https` and `ssl_init_generate_certs`) |
+| `ssl_init_force_reconfigure` | `false` | Run the SSL setup also on nodes the role finds already configured, for example to restore a configuration file changed by hand; reuses what is in place, so only missing parts change |
 | `ssl_init_generate_certs` | `true` | Generate a private CA and sign per-node certificates |
 | `ssl_init_ca_name` | `LINSTOR CA` | Common name for the private CA certificate |
 | `ssl_init_ca_validity_days` | `3650` | Validity period in days for the CA certificate |
@@ -89,6 +90,8 @@ The following files are pushed to each cluster node at `ssl_init_dir`:
 | `node.crt` | CA-signed node certificate with SANs |
 | `keystore.jks` | Java keystore containing node key and certificate |
 | `certificates.jks` | Java truststore containing the CA certificate |
+| `client.pem`, `client.key` | Client certificate and key, with mTLS |
+| `truststore_client.jks` | Java truststore containing the CA certificate, on controllers with mTLS, so the controller accepts every client certificate the CA signed; a replaced client certificate stays valid until the CA changes |
 
 After completing the SSL configuration, the `linstor-client.conf` on the control node, set by `linstor_client_config_file` from `client_install` (default `~/.config/linstor/linstor-client.conf`), is written with the `linstor+ssl://` controller address and `cafile` pointing to `ssl_init_local_dir/ca.crt`.
 
@@ -202,6 +205,24 @@ Run the role against an existing non-SSL cluster to enable SSL.
 Set `linstor_ssl: true` in the inventory before the run, as for a standalone run, so later playbook runs keep the SSL client configuration.
 It generates certificates, configures TOML files, updates node network interfaces to SSL, and restarts services.
 Use `--limit` for staged rollouts: the role detects which nodes still need SSL and only processes those.
+
+### Adding mTLS to a cluster that runs SSL
+
+This applies to a cluster without token authentication, such as one deployed with `cluster_init_token_auth: false`.
+Token authentication and mTLS are alternative ways to authenticate REST API clients, and the role does not turn token authentication off on a running cluster.
+On a cluster that uses token authentication, the role stops before any change.
+A cluster that already runs mTLS keeps it.
+
+Set `linstor_ssl_mtls: true` in the inventory and run the role again.
+The role finds the nodes without the client certificate and the controllers without the client truststore of the CA, and runs the SSL setup on them.
+It reuses the CA, node certificates, keystores and settings, creates the client certificate, and restarts the controller once to load the client truststore.
+The satellites keep running, because nothing they use changes.
+
+LINSTOR Gateway reads the client certificate when `gateway_install` configures it, so rerun `gateway_install` with `gateway_install_force_reconfigure=true` after the conversion.
+
+A control node without the per-node certificates or the client certificate in `ssl_init_local_dir`, such as one that took over the cluster, copies them from the nodes instead of signing new ones.
+It keeps a copied certificate only when the cluster CA signed it, and signs a new one otherwise.
+Such a control node still needs the CA key, which it gets back from a controller only with `ssl_init_save_ca_controllers: true`, as [Where the CA key is kept](#where-the-ca-key-is-kept) describes.
 
 ### Where the CA key is kept
 

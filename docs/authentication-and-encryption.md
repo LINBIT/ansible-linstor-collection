@@ -21,6 +21,7 @@ Set the variables in the inventory, so that every play against the cluster reads
 > The `auth_init` and `ssl_init` roles can be used standalone to convert existing clusters to SSL and authentication.
 
 Token authentication together with mTLS is not a supported combination: with `linstor_ssl` and `linstor_ssl_mtls` both true, the `auth_init` role does not turn on token authentication.
+On a running cluster that already uses token authentication, the `ssl_init` role stops before it turns on mTLS.
 
 Replication traffic and the data on the backing disks need encryption of their own, which the [last two sections](#encrypting-data-at-rest-with-luks) describe.
 
