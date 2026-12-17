@@ -72,7 +72,7 @@
   when: _gw_ca_path == ''
 
 # golinstor reads LS_ROOT_CA as PEM content, so only the daemon trusts the certificate, not the whole system
-- name: Hand the controller certificate to the daemon
+- name: Pass the controller certificate to the daemon
   ansible.builtin.template:
     src: linstor-gateway-root-ca.conf.j2
     dest: "{{ _gateway_install_dropin_dir }}/root-ca.conf"
