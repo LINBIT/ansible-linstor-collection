@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: MIT
+---
+# Generate CA-signed node certificates on the Ansible control node,
+# then push cert + key to managed nodes for local JKS keystore conversion.
+
+- name: Create per-node SSL directory on control node
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}"
+    state: directory
+    mode: '0700'
+  delegate_to: localhost
+  become: false
+
+- name: Check if node certificate already exists on control node
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  register: _ssl_init_local_node_crt
+  delegate_to: localhost
+  become: false
+
+- name: Read existing node certificate SAN
+  ansible.builtin.command: openssl x509 -in {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.crt') | quote }} -noout -ext subjectAltName
+  when: _ssl_init_local_node_crt.stat.exists
+  register: _ssl_init_existing_san
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+- name: Discard stale node cert and key when SAN does not cover the current inventory
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/{{ item }}"
+    state: absent
+  when:
+    - _ssl_init_local_node_crt.stat.exists
+    - _ssl_init_existing_san.stdout is defined
+    - _ssl_init_san | linbit.linstor.san_missing(_ssl_init_existing_san.stdout) | length > 0
+  loop:
+    - node.crt
+    - node.key
+  delegate_to: localhost
+  become: false
+
+- name: Re-stat node cert after potential discard
+  ansible.builtin.stat:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  register: _ssl_init_local_node_crt
+  delegate_to: localhost
+  become: false
+
+- name: Write OpenSSL extension file on control node
+  ansible.builtin.copy:
+    content: |
+      [v3_node]
+      subjectAltName = {{ _ssl_init_san }}
+      keyUsage = {{ _ssl_init_key_usage }}
+      extendedKeyUsage = serverAuth, clientAuth
+    dest: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/openssl-san.cnf"
+    mode: '0600'
+  when: not _ssl_init_local_node_crt.stat.exists
+  delegate_to: localhost
+  become: false
+
+# ec_param_enc must follow the curve option - LibreSSL (macOS) defaults to explicit params, which Java rejects
+- name: Generate node private key on control node
+  ansible.builtin.command: >-
+    openssl genpkey
+    -algorithm {{ ssl_init_key_algorithm }}
+    -pkeyopt {{ _pkeyopt }}
+    {{ '-pkeyopt ec_param_enc:named_curve' if ssl_init_key_algorithm == 'EC' else '' }}
+    -out {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.key') | quote }}
+  args:
+    creates: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.key"
+  vars:
+    _pkeyopt: >-
+      {{ 'ec_paramgen_curve:' + ssl_init_node_curve
+         if ssl_init_key_algorithm == 'EC'
+         else 'rsa_keygen_bits:' + ssl_init_rsa_key_size | string }}
+  delegate_to: localhost
+  become: false
+
+- name: Generate certificate signing request on control node
+  ansible.builtin.command: >-
+    openssl req -new
+    -key {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.key') | quote }}
+    -out {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.csr') | quote }}
+    -subj {{ _subj | quote }}
+  args:
+    creates: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  vars:
+    _subj_ou: "{{ '/OU=' + ssl_init_cert_ou if ssl_init_cert_ou else '' }}"
+    _subj_o: "{{ '/O=' + ssl_init_cert_o if ssl_init_cert_o else '' }}"
+    _subj_c: "{{ '/C=' + ssl_init_cert_c if ssl_init_cert_c else '' }}"
+    _subj: "/CN={{ inventory_hostname }}{{ _subj_ou }}{{ _subj_o }}{{ _subj_c }}"
+  delegate_to: localhost
+  become: false
+
+# Throttled to 1 to prevent concurrent writes to ca.srl (serial number file).
+- name: Sign node certificate with CA on control node
+  ansible.builtin.command: >-
+    openssl x509 -req
+    -in {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.csr') | quote }}
+    -CA {{ (ssl_init_local_dir ~ '/ca.crt') | quote }}
+    -CAkey {{ (ssl_init_local_dir ~ '/ca.key') | quote }}
+    -CAcreateserial
+    -out {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/node.crt') | quote }}
+    -days {{ ssl_init_cert_validity_days }}
+    -{{ _ssl_init_signature_digest }}
+    -extfile {{ (ssl_init_local_dir ~ '/' ~ inventory_hostname ~ '/openssl-san.cnf') | quote }}
+    -extensions v3_node
+  args:
+    creates: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+  delegate_to: localhost
+  become: false
+  throttle: 1
+
+- name: Remove temporary CSR and extension file from control node
+  ansible.builtin.file:
+    path: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/{{ item }}"
+    state: absent
+  loop:
+    - openssl-san.cnf
+    - node.csr
+  delegate_to: localhost
+  become: false
+
+- name: Create SSL directory on managed node
+  ansible.builtin.file:
+    path: "{{ ssl_init_dir }}"
+    state: directory
+    owner: root
+    mode: '0755'
+
+- name: Push CA certificate to managed node
+  ansible.builtin.copy:
+    src: "{{ ssl_init_local_dir }}/ca.crt"
+    dest: "{{ ssl_init_dir }}/ca.crt"
+    owner: root
+    mode: '0644'
+  register: _ssl_init_ca_push
+
+- name: Push node certificate to managed node
+  ansible.builtin.copy:
+    src: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.crt"
+    dest: "{{ ssl_init_dir }}/node.crt"
+    owner: root
+    mode: '0644'
+  register: _ssl_init_node_crt_push
+
+- name: Push node key to managed node
+  ansible.builtin.copy:
+    src: "{{ ssl_init_local_dir }}/{{ inventory_hostname }}/node.key"
+    dest: "{{ ssl_init_dir }}/node.key"
+    owner: root
+    mode: '0600'
+  register: _ssl_init_node_key_push
+  no_log: true

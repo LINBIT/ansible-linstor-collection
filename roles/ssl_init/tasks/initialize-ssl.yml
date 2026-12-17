@@ -100,7 +100,11 @@
   ansible.builtin.include_tasks: generate-ca.yml
   when: ssl_init_generate_certs | bool
 
-- name: Generate node keystores and certificates
+- name: Sign node certificates and push them to the nodes
+  ansible.builtin.include_tasks: sign-node-cert.yml
+  when: ssl_init_generate_certs | bool
+
+- name: Generate node keystores
   ansible.builtin.include_tasks: generate-keystores.yml
 
 - name: Build CA-based truststores for satellite SSL

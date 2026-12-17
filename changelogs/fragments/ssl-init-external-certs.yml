@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ssl_init - with ``ssl_init_generate_certs`` false, the role builds the keystores from the files
+    in ``ssl_init_dir`` on each node, as documented. It tried to sign node certificates on the
+    control node before, and every deploy failed there for want of the CA key.

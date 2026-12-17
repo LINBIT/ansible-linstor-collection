@@ -115,6 +115,8 @@ Place the following files in `ssl_init_dir` (`/etc/linstor/ssl` by default) on e
 | `node.key` | Node private key |
 
 The role asserts that all three files exist before proceeding.
+The role builds the keystores from these files once and leaves them in place on later runs.
+To replace the certificates of a node, place the new files, remove `keystore.jks` and `certificates.jks` from `ssl_init_dir` on that node, and run the role again.
 
 #### Subject alternative names (SANs)
 

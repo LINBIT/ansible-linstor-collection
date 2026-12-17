@@ -9,7 +9,7 @@
   ansible.builtin.file:
     path: "{{ ssl_init_dir }}/certificates.jks"
     state: absent
-  when: _ssl_init_ca_push.changed | default(false)  # noqa: no-handler
+  when: ssl_init_generate_certs | bool and _ssl_init_ca_push.changed | default(false)  # noqa: no-handler
 
 - name: Import CA certificate chain into truststore
   ansible.builtin.shell: |
