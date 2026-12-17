@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    gateway_satellite - on Debian and Ubuntu, the NFS handler now also stops ``nfsdcld.service``,
+    which the ``nfs-kernel-server`` package starts with ``nfs-server.service``. It kept running once
+    the handler stopped ``nfs-server.service``, and on Debian 13 it then logged
+    ``cld_pipe_read_msg: pipe read failed: Broken pipe`` in a loop, which kept ``nfsdcld`` and
+    ``systemd-journald`` near 100% CPU until ``nfsdcld`` was stopped.

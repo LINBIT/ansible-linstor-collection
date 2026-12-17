@@ -46,6 +46,18 @@
   listen: disable_and_stop_nfs
   when: ansible_facts['os_family'] | lower == 'debian'
 
+# nfsdcld busy-loops on the closed cld pipe once nfsd stops, so it stops first
+# https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1157990
+- name: Stop nfsdcld (Debian)
+  ansible.builtin.systemd_service:
+    name: nfsdcld.service
+    state: stopped
+  listen: disable_and_stop_nfs
+  when:
+    - ansible_facts['os_family'] | lower == 'debian'
+    - ansible_facts.services['nfsdcld.service'] is defined
+    - ansible_facts.services['nfsdcld.service'].status != 'not-found'
+
 - name: Disable and stop NFS (Debian)
   ansible.builtin.systemd_service:
     name: nfs-server.service
