@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    gateway_satellite - on Ubuntu before 26.04, the role refreshes the APT cache before it installs
+    ``linux-modules-extra`` only when the cache is older than a day, as DNF does with expired
+    metadata.
+    Before, it refreshed the cache on every run.

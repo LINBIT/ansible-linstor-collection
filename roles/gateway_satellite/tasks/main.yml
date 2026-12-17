@@ -46,7 +46,7 @@
       ansible.builtin.apt:
         name: "linux-modules-extra-{{ ansible_facts['kernel'] }}"
         state: present
-        update_cache: true
+        cache_valid_time: 86400
       when:
         - ansible_facts['distribution'] | lower == 'ubuntu'
         - ansible_facts['distribution_major_version'] | int < 26
