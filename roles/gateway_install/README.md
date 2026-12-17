@@ -76,6 +76,14 @@ The drop-in keeps the self-generated certificate out of the system trust store, 
 The role removes the drop-in once one of the CAs is available.
 A controller that regenerates its certificate, for example when it expires after a year, needs a rerun with `gateway_install_force_reconfigure=true`.
 
+## Client certificate
+
+With `linstor_ssl_mtls`, the controller accepts HTTPS connections only from clients that present a certificate from its CA.
+`linstor-gateway.toml` has no key for a client certificate, so the role hands the [`ssl_init`](../ssl_init/README.md) client certificate and key in `/etc/linstor/ssl` to the daemon as golinstor's `LS_USER_CERTIFICATE` and `LS_USER_KEY` environment variables.
+It writes them to `/etc/linstor-gateway/client-cert.env` with mode `0600`, which the `/etc/systemd/system/linstor-gateway.service.d/client-cert.conf` drop-in loads, so `systemctl show` does not show the key.
+A new client certificate from `ssl_init` reaches the daemon on a rerun with `gateway_install_force_reconfigure=true`.
+The `linstor-gateway` commands that call the controller themselves, such as `check-health` and `upgrade`, do not read the daemon environment and fail under mTLS.
+
 ## Dependencies
 
 No formal role dependencies.

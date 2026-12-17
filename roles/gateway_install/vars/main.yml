@@ -10,3 +10,8 @@ _gateway_install_config_dir: /etc/linstor-gateway
 _gateway_install_ssl_init_ca_file: /etc/linstor/ssl/ca.crt
 
 _gateway_install_dropin_dir: /etc/systemd/system/linstor-gateway.service.d
+
+# linbit.linstor.ssl_init client certificate the daemon presents under mTLS
+_gateway_install_ssl_init_client_cert: /etc/linstor/ssl/client.pem
+_gateway_install_ssl_init_client_key: /etc/linstor/ssl/client.key
+_gateway_install_client_cert_env: "{{ _gateway_install_config_dir }}/client-cert.env"

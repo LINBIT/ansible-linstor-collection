@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Read the ssl_init client certificate and key
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - "{{ _gateway_install_ssl_init_client_cert }}"
+    - "{{ _gateway_install_ssl_init_client_key }}"
+  register: _gw_client_pem
+  no_log: true
+
+# golinstor reads LS_USER_CERTIFICATE and LS_USER_KEY as PEM content, and a 0600 file keeps the key out of systemctl show
+- name: Write the client certificate environment file
+  ansible.builtin.copy:
+    content: |
+      LS_USER_CERTIFICATE="{{ _gw_client_pem.results[0].content | b64decode | trim }}"
+      LS_USER_KEY="{{ _gw_client_pem.results[1].content | b64decode | trim }}"
+    dest: "{{ _gateway_install_client_cert_env }}"
+    mode: '0600'
+  no_log: true
+  notify: restart_linstor_gateway
+
+- name: Create the linstor-gateway drop-in directory
+  ansible.builtin.file:
+    path: "{{ _gateway_install_dropin_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Load the client certificate environment file in the daemon
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible: the ssl_init client certificate for mTLS
+      [Service]
+      EnvironmentFile={{ _gateway_install_client_cert_env }}
+    dest: "{{ _gateway_install_dropin_dir }}/client-cert.conf"
+    mode: '0644'
+  notify: restart_linstor_gateway

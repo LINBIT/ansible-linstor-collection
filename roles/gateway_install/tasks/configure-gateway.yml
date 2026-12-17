@@ -55,6 +55,12 @@
     - _gw_token_auth | bool
     - _gateway_install_https | bool
 
+- name: Hand the ssl_init client certificate to the daemon
+  ansible.builtin.include_tasks: client-cert.yml
+  when:
+    - _gateway_install_https | bool
+    - linstor_ssl_mtls | default(false) | bool
+
 - name: Setup linstor-gateway.toml
   ansible.builtin.template:
     src: linstor-gateway.j2

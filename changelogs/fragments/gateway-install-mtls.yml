@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    gateway_install - with ``linstor_ssl_mtls``, the daemon now presents the ``ssl_init`` client
+    certificate to the controller, from a ``0600`` environment file that a systemd drop-in loads.
+    It sent no client certificate before, so the controller closed the connection and every
+    LINSTOR Gateway command failed with ``EOF``.
