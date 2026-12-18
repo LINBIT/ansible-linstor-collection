@@ -22,9 +22,11 @@
       to true to write the new one.
     quiet: true
   vars:
+    # The escapes JSON and TOML share, so from_json decodes what to_json wrote
+    _controller_install_passphrase_pattern: '(?m)^passphrase *= *("(?:[^"\\]|\\["\\bfnrt]|\\u[0-9A-Fa-f]{4})*") *$'
     _controller_install_passphrase_current: >-
       {{ _controller_install_passphrase_toml.content | default('') | b64decode
-         | regex_findall('(?m)^passphrase *= *"([^"]*)"') | first | default('') }}
+         | regex_findall(_controller_install_passphrase_pattern) | map('from_json') | first | default('') }}
 
 - name: Create the LINSTOR configuration directory
   ansible.builtin.file:
@@ -37,7 +39,7 @@
     path: /etc/linstor/linstor.toml
     section: encrypt
     option: passphrase
-    value: '"{{ linstor_master_passphrase }}"'
+    value: "{{ linstor_master_passphrase | to_json(ensure_ascii=false) }}"
     mode: '0640'
   register: _controller_install_passphrase_written
   no_log: true

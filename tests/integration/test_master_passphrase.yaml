@@ -45,7 +45,7 @@
         that:
           - _toml_stat.stat.mode == '0640'
           - "'[encrypt]' in (_toml.content | b64decode)"
-          - "('passphrase = \"' ~ linstor_master_passphrase ~ '\"') in (_toml.content | b64decode)"
+          - "('passphrase = ' ~ (linstor_master_passphrase | to_json(ensure_ascii=false))) in (_toml.content | b64decode)"
         fail_msg: >-
           /etc/linstor/linstor.toml on {{ inventory_hostname }} has mode {{ _toml_stat.stat.mode }}
           or does not hold linstor_master_passphrase in its [encrypt] section
