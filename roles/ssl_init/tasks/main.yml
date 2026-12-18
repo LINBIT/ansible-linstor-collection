@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: MIT
 ---
+- name: Gather OS facts for OS-specific vars
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - min
+  when: ansible_facts['os_family'] is not defined
+
 - name: Assert the linstor_controllers group has at least one host
   ansible.builtin.assert:
     that: groups.get('linstor_controllers', []) | length > 0

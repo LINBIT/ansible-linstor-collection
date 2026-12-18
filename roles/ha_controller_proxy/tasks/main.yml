@@ -28,6 +28,7 @@
       ansible.builtin.package:
         name: haproxy
         state: present
+        cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
       register: _ha_controller_proxy_pkg
       until: _ha_controller_proxy_pkg is succeeded
       retries: 3

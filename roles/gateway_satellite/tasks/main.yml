@@ -36,6 +36,7 @@
       ansible.builtin.package:
         name: "{{ gateway_satellite_supplemental_packages }}"
         state: present
+        cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
       register: _gateway_satellite_packages
       until: _gateway_satellite_packages is succeeded
       retries: 3

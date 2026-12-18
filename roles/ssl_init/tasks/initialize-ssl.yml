@@ -5,6 +5,7 @@
   ansible.builtin.package:
     name: openssl
     state: present
+    cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
   register: _ssl_init_openssl_install
   until: _ssl_init_openssl_install is succeeded
   retries: 3

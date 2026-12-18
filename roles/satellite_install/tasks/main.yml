@@ -53,6 +53,7 @@
       ansible.builtin.package:
         name: "{{ _satellite_install_prereqs }}"
         state: present
+        cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
       register: _satellite_install_prereqs_result
       until: _satellite_install_prereqs_result is succeeded
       retries: 3
@@ -69,6 +70,7 @@
       ansible.builtin.package:
         name: "{{ _satellite_install_packages_list }}"
         state: "{{ satellite_install_package_state }}"
+        cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
       register: _satellite_install_packages
       until: _satellite_install_packages is succeeded
       retries: 3

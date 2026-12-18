@@ -88,6 +88,7 @@
       ansible.builtin.package:
         name: "{{ _controller_install_packages_list }}"
         state: "{{ controller_install_package_state }}"
+        cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
       register: _controller_install_packages
       until: _controller_install_packages is succeeded
       retries: 3

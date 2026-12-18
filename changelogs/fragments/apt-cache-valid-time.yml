@@ -2,7 +2,9 @@
 ---
 minor_changes:
   - >-
-    gateway_satellite - on Ubuntu before 26.04, the role refreshes the APT cache before it installs
-    ``linux-modules-extra`` only when the cache is older than a day, as DNF does with expired
-    metadata.
-    Before, it refreshed the cache on every run.
+    client_install, controller_install, gateway_install, gateway_satellite, ha_controller_proxy,
+    satellite_install, ssl_init - on the Debian family, the package installs refresh the APT cache
+    first when it is older than a day, as DNF does with expired metadata.
+    Before, the ``gateway_satellite`` ``linux-modules-extra`` install refreshed the cache on every run,
+    and the other installs used whatever package lists the node had, which on a new image can be
+    empty or months old.
