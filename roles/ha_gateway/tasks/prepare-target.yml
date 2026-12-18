@@ -176,13 +176,14 @@
       {{ [ha_gateway_tickle_dir_size]
          + _target[_sizes_key] | map(attribute='size') | list }}
     place_count: >-
-      {{ _target.place_count
-         | default(omit if _target.resource_group is defined else ha_gateway_place_count) }}
+      {{ omit if _target.resource_group is defined
+         else _target.place_count | default(ha_gateway_place_count) }}
     storage_pool: >-
-      {{ _target.storage_pool
-         | default(omit if _target.resource_group is defined else ha_gateway_storage_pool)
-         | default(omit, true) }}
-    layer_list: "{{ _target.layer_list | default(omit, true) }}"
+      {{ omit if _target.resource_group is defined
+         else (_target.storage_pool | default(ha_gateway_storage_pool) | default(omit, true)) }}
+    layer_list: >-
+      {{ omit if _target.resource_group is defined
+         else _target.layer_list | default(omit, true) }}
     do_not_place_with_regex: >-
       {{ _ha_gw_kernel_nfs_names | join('|')
          if _sizes_key == 'exports'

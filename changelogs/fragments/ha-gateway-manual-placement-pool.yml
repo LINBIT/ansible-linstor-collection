@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    ha_gateway - a target with ``nodes`` fails before it creates anything when it names no storage
+    pool, in ``storage_pool`` or ``ha_gateway_storage_pool``, or when its pool is missing on one of
+    the first ``place_count`` nodes. Before, LINSTOR refused the placement with ``The storage pool
+    'null' ... is not deployed`` or ``Storage pool ... not found``, and the run left an empty
+    resource definition behind that had to be deleted by hand.
+  - >-
+    ha_gateway - the ``storage_pool``, ``place_count`` and ``layer_list`` of a target with
+    ``resource_group`` are ignored again, as the README says, and the target is placed with the
+    pool, replica count and layers of its resource group. Since 0.9.11 the role passed them to
+    LINSTOR, where they replaced the settings of the group. A pool missing on the group's nodes
+    failed with ``Not enough available nodes`` and left an empty resource definition behind. A
+    target ``place_count`` replaced the replica count of the group, and a target ``layer_list``
+    replaced the layers of the group on the resource definition, such as one without the LUKS layer
+    of the group.

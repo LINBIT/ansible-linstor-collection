@@ -9,7 +9,9 @@
 # the full interop and teardown matrix:
 #   - protocols: iSCSI, NFS, and NVMe-oF
 #   - placement: explicit nodes (manual) and resource group (autoplace),
-#     including a resource group with a volume group, as Proxmox VE sets up
+#     including a resource group with a volume group, as Proxmox VE sets up,
+#     and resource group targets whose own storage_pool, place_count and
+#     layer_list are ignored for the group's pool, replica count and layers
 #   - layer_list: a LUKS layer via manual placement and via a resource group
 #   - teardown: role state=absent and the linstor-gateway CLI delete, each
 #     covering a LUKS and a non-LUKS target
@@ -20,7 +22,9 @@
 #     stopped is accepted, and a new target deploys while a deployed one is
 #     active away from its first node, and the service IP of a deployed
 #     target that is not in the list is refused
-#   - negative: a target setting both nodes and resource_group must be rejected
+#   - negative: a target setting both nodes and resource_group must be rejected,
+#     and a target with nodes and no storage pool is refused before LINSTOR
+#     creates anything
 #   - LINSTOR GUI access: the daemon allows the GUI's browser origin and no other
 #
 # The linstor-gateway CLI checks run on the first gateway satellite and fail
@@ -69,7 +73,7 @@
           {%- set b = _gw_ipv4.broadcast.split('.') | map('int') | list -%}
           {%- set top = ((b[0] * 256 + b[1]) * 256 + b[2]) * 256 + b[3] -%}
           {%- set result = [] -%}
-          {%- for k in range(1, 13) -%}
+          {%- for k in range(1, 17) -%}
             {%- set n = top - k -%}
             {%- set _ = result.append([n // 16777216, n // 65536 % 256, n // 256 % 256, n % 256] | join('.')) -%}
           {%- endfor -%}
@@ -172,6 +176,10 @@
       - { name: gw-clicreate, state: absent }
       - { name: gw-iscsi-add, state: absent }
       - { name: gw-iscsi-dup, state: absent }
+      - { name: gw-iscsi-rgpool, state: absent }
+      - { name: gw-iscsi-nopool, state: absent }
+      - { name: gw-iscsi-rgcount, state: absent }
+      - { name: gw-iscsi-rglayers, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }
@@ -923,6 +931,125 @@
         success_msg: "The refused run created no resource"
         quiet: true
 
+- name: Resource group - place a target from the group's pool, not its own storage_pool
+  hosts: linstor_cluster
+  any_errors_fatal: true
+  become: true
+  vars:
+    linstor_nfs_exports: []
+    linstor_nvmeof_targets: []
+    linstor_iscsi_targets:
+      - name: gw-iscsi-rgpool
+        service_ips:
+          - "{{ _gw_ips[12] }}"
+        volumes:
+          - size: 100M
+        resource_group: rg-gw-test
+        storage_pool: gw-no-such-pool
+  tasks:
+    - name: Create a resource group target that names a storage pool no node has
+      ansible.builtin.import_role:
+        name: linbit.linstor.ha_gateway
+
+    - name: List the volumes of gw-iscsi-rgpool
+      ansible.builtin.command: linstor volume list --resources gw-iscsi-rgpool
+      register: _rgpool_vl
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Assert gw-iscsi-rgpool was placed from the resource group's pool
+      ansible.builtin.assert:
+        that:
+          - _rgpool_vl.stdout is search(test_storage_pool | default('sp0'))
+          - _rgpool_vl.stdout is not search('gw-no-such-pool')
+        fail_msg: "gw-iscsi-rgpool was not placed from the pool of rg-gw-test:\n{{ _rgpool_vl.stdout }}"
+        success_msg: "gw-iscsi-rgpool was placed from the pool of rg-gw-test, ignoring its own storage_pool"
+        quiet: true
+      run_once: true  # noqa: run-once[task]
+
+- name: Resource group - place targets with the group's replica count and layers, not their own
+  hosts: linstor_cluster
+  any_errors_fatal: true
+  become: true
+  vars:
+    linstor_nfs_exports: []
+    linstor_nvmeof_targets: []
+    linstor_iscsi_targets:
+      - name: gw-iscsi-rgcount
+        service_ips:
+          - "{{ _gw_ips[14] }}"
+        volumes:
+          - size: 100M
+        resource_group: rg-gw-test
+        place_count: 3
+      - name: gw-iscsi-rglayers
+        service_ips:
+          - "{{ _gw_ips[15] }}"
+        volumes:
+          - size: 100M
+        resource_group: rg-luks
+        layer_list:
+          - DRBD
+          - STORAGE
+  tasks:
+    - name: Create resource group targets with a place_count and a layer_list of their own
+      ansible.builtin.import_role:
+        name: linbit.linstor.ha_gateway
+
+    - name: Query gw-iscsi-rgcount placement
+      linbit.linstor.resource_info:
+        name: gw-iscsi-rgcount
+      environment:
+        LS_CONTROLLERS: "{{ lookup('linbit.linstor.controller_env') }}"
+      delegate_to: localhost
+      run_once: true  # noqa: run-once[task]
+      register: _rgcount_info
+
+    - name: Assert gw-iscsi-rgcount has the two diskful replicas of rg-gw-test
+      ansible.builtin.assert:
+        that:
+          - _rgcount_info.resources | length == 1
+          - _diskful | length == 2
+        fail_msg: "gw-iscsi-rgcount diskful nodes are {{ _diskful }}, expected the two of rg-gw-test"
+        success_msg: "gw-iscsi-rgcount was placed with the replica count of rg-gw-test, ignoring its own place_count"
+        quiet: true
+      vars:
+        _res: "{{ _rgcount_info.resources[0] }}"
+        _diskless: >-
+          {{ (_res.flags | default({}) | dict2items
+              | selectattr('value', 'contains', 'TIE_BREAKER')
+              | map(attribute='key') | list)
+             + (_res.flags | default({}) | dict2items
+                | selectattr('value', 'contains', 'DRBD_DISKLESS')
+                | map(attribute='key') | list) }}
+        _diskful: "{{ _res.nodes | difference(_diskless) }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: List the resource definition and resources of gw-iscsi-rglayers
+      ansible.builtin.command: "linstor {{ item }}"
+      loop:
+        - resource-definition list --resource-definitions gw-iscsi-rglayers
+        - resource list --resources gw-iscsi-rglayers
+      register: _rglayers_lists
+      changed_when: false
+      check_mode: false
+      delegate_to: "{{ groups['linstor_controllers'][0] }}"
+      run_once: true  # noqa: run-once[task]
+
+    - name: Assert gw-iscsi-rglayers carries the LUKS layer of rg-luks
+      ansible.builtin.assert:
+        that:
+          - _rglayers_lists.results[0].stdout is search('gw-iscsi-rglayers.*LUKS')
+          - _rglayers_lists.results[1].stdout is search('gw-iscsi-rglayers.*LUKS')
+        fail_msg: >-
+          gw-iscsi-rglayers lacks the LUKS layer of rg-luks in its resource definition or resources:
+          {{ _rglayers_lists.results | map(attribute='stdout') | join(' ') }}
+        success_msg: "gw-iscsi-rglayers was placed with the layers of rg-luks, ignoring its own layer_list"
+        quiet: true
+      run_once: true  # noqa: run-once[task]
+
 - name: Negative test - reject nodes combined with resource_group
   hosts: linstor_controllers[0]
   any_errors_fatal: true
@@ -961,6 +1088,57 @@
                  ~ (ansible_failed_result.results | default([])
                     | selectattr('msg', 'defined') | map(attribute='msg') | join(' ')) }}
 
+- name: Negative test - refuse a target with nodes and no storage pool
+  hosts: linstor_controllers[0]
+  any_errors_fatal: true
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Verify ha_gateway refuses a target with nodes and no storage pool
+      block:
+        - name: Run ha_gateway with a target that names nodes and no storage pool
+          ansible.builtin.import_role:
+            name: linbit.linstor.ha_gateway
+          vars:
+            ha_gateway_storage_pool: ""
+            linstor_iscsi_targets:
+              - name: gw-iscsi-nopool
+                service_ips:
+                  - "{{ _gw_ips[13] }}"
+                volumes:
+                  - size: 100M
+                nodes: "{{ _gw_nodes }}"
+            linstor_nfs_exports: []
+            linstor_nvmeof_targets: []
+        - name: Fail because the role accepted the target without a storage pool
+          ansible.builtin.fail:
+            msg: "ha_gateway accepted a target with nodes and no storage pool"
+      rescue:
+        - name: Confirm the failure was the storage pool check
+          ansible.builtin.assert:
+            that: _failed_text is search('No pool is set')
+            fail_msg: "ha_gateway failed for the wrong reason: {{ _failed_text }}"
+            success_msg: "ha_gateway refused a target with nodes and no storage pool"
+            quiet: true
+          vars:
+            _failed_text: >-
+              {{ (ansible_failed_result.msg | default('')) ~ ' '
+                 ~ (ansible_failed_result.results | default([])
+                    | selectattr('msg', 'defined') | map(attribute='msg') | join(' ')) }}
+
+    - name: List resource definitions after the refused run
+      ansible.builtin.command: linstor resource-definition list
+      register: _rd_nopool
+      changed_when: false
+      check_mode: false
+
+    - name: Assert the refused run created no resource definition
+      ansible.builtin.assert:
+        that: _rd_nopool.stdout is not search('gw-iscsi-nopool')
+        fail_msg: "The refused run created gw-iscsi-nopool:\n{{ _rd_nopool.stdout }}"
+        success_msg: "The refused run created no resource definition"
+        quiet: true
+
 - name: Teardown remaining test gateway targets
   hosts: linstor_cluster
   any_errors_fatal: true
@@ -973,6 +1151,10 @@
       - { name: gw-clicreate, state: absent }
       - { name: gw-iscsi-add, state: absent }
       - { name: gw-iscsi-dup, state: absent }
+      - { name: gw-iscsi-rgpool, state: absent }
+      - { name: gw-iscsi-nopool, state: absent }
+      - { name: gw-iscsi-rgcount, state: absent }
+      - { name: gw-iscsi-rglayers, state: absent }
     linstor_nfs_exports:
       - { name: gw-nfs, state: absent }
       - { name: gw-nfs-ganesha-a, state: absent }

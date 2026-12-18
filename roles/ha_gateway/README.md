@@ -53,7 +53,7 @@ See `defaults/main.yml`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `ha_gateway_storage_pool` | `""` | Default storage pool for resource placement; empty for LINSTOR auto-select |
+| `ha_gateway_storage_pool` | `""` | Default storage pool for targets that do not set `storage_pool`. A target with `nodes` needs a pool name here or on the target. Empty lets LINSTOR pick a pool only for autoplace |
 | `ha_gateway_place_count` | `2` | Default replica count |
 | `ha_gateway_tickle_dir_size` | `64M` | Size of the portblock tickle_dir volume |
 | `ha_gateway_fstype` | `ext4` | Filesystem for the portblock tickle_dir and data volumes |
@@ -100,8 +100,8 @@ Each entry in `linstor_iscsi_targets`:
 | `volumes` | yes | | List of volume definitions (`size` key) |
 | `nodes` | no | (autoplace) | Inventory hostnames for manual placement (at least `place_count`, max 3); omit for autoplace; mutually exclusive with `resource_group` |
 | `resource_group` | no | | Pre-existing LINSTOR resource group for autoplace (must already exist); mutually exclusive with `nodes` |
-| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for manual placement (ignored when `resource_group` is set) |
-| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement; the `resource_group` controls this for autoplace |
+| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for the diskful replicas, ignored when `resource_group` is set. Required, here or in `ha_gateway_storage_pool`, for a target with `nodes`, and must exist on its first `place_count` nodes. For autoplace without a `resource_group`, empty lets LINSTOR pick a pool |
+| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement and for autoplace without a `resource_group`, ignored when `resource_group` is set (the group defines it) |
 | `layer_list` | no | (LINSTOR default) | DRBD layer stack, e.g. `[DRBD, LUKS, STORAGE]`; applies to manual or autoplace, ignored when `resource_group` is set (the group defines layers) |
 | `iqn` | no | `{{ iqn_base }}:{{ name }}` | iSCSI Qualified Name |
 | `target_port` | no | `3260` | iSCSI target port |
@@ -123,8 +123,8 @@ Each entry in `linstor_nfs_exports`:
 | `exports` | yes | | List of export definitions (see below) |
 | `nodes` | no | (autoplace) | Inventory hostnames for manual placement (at least `place_count`, max 3); omit for autoplace; mutually exclusive with `resource_group` |
 | `resource_group` | no | | Pre-existing LINSTOR resource group for autoplace (must already exist); mutually exclusive with `nodes` |
-| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for manual placement (ignored when `resource_group` is set) |
-| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement; the `resource_group` controls this for autoplace |
+| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for the diskful replicas, ignored when `resource_group` is set. Required, here or in `ha_gateway_storage_pool`, for a target with `nodes`, and must exist on its first `place_count` nodes. For autoplace without a `resource_group`, empty lets LINSTOR pick a pool |
+| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement and for autoplace without a `resource_group`, ignored when `resource_group` is set (the group defines it) |
 | `layer_list` | no | (LINSTOR default) | DRBD layer stack, e.g. `[DRBD, LUKS, STORAGE]`; applies to manual or autoplace, ignored when `resource_group` is set (the group defines layers) |
 | `fstype` | no | `ext4` | Default filesystem for all volumes |
 | `port` | no | `2049` | NFS service port |
@@ -167,8 +167,8 @@ Each entry in `linstor_nvmeof_targets`:
 | `volumes` | yes | | List of volume definitions (`size` key) |
 | `nodes` | no | (autoplace) | Inventory hostnames for manual placement (at least `place_count`, max 3); omit for autoplace; mutually exclusive with `resource_group` |
 | `resource_group` | no | | Pre-existing LINSTOR resource group for autoplace (must already exist); mutually exclusive with `nodes` |
-| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for manual placement (ignored when `resource_group` is set) |
-| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement; the `resource_group` controls this for autoplace |
+| `storage_pool` | no | `ha_gateway_storage_pool` | Storage pool for the diskful replicas, ignored when `resource_group` is set. Required, here or in `ha_gateway_storage_pool`, for a target with `nodes`, and must exist on its first `place_count` nodes. For autoplace without a `resource_group`, empty lets LINSTOR pick a pool |
+| `place_count` | no | `ha_gateway_place_count` | Replica count for manual placement and for autoplace without a `resource_group`, ignored when `resource_group` is set (the group defines it) |
 | `layer_list` | no | (LINSTOR default) | DRBD layer stack, e.g. `[DRBD, LUKS, STORAGE]`; applies to manual or autoplace, ignored when `resource_group` is set (the group defines layers) |
 | `target_port` | no | `4420` | NVMe-oF target port |
 | `fstype` | no | `ext4` | Portblock tickle_dir filesystem |

@@ -120,3 +120,26 @@
     loop_var: _target
     label: "{{ _target.name }}"
   run_once: true  # noqa: run-once[task]
+
+- name: "Validate the first place_count nodes have the target storage pool - {{ _protocol }}"
+  ansible.builtin.assert:
+    that:
+      - _pool | length > 0
+      - _missing | length == 0
+    fail_msg: >-
+      Target {{ _target.name }} needs a storage pool on its first
+      {{ (_target.place_count | default(ha_gateway_place_count)) | int }} nodes for manual placement.
+      {{ 'No pool is set: set storage_pool on the target or ha_gateway_storage_pool.'
+         if _pool | length == 0
+         else "Pool '" ~ _pool ~ "' is missing on: " ~ _missing | join(', ') }}
+    quiet: true
+  vars:
+    _pool: "{{ _target.storage_pool | default(ha_gateway_storage_pool, true) }}"
+    _missing: >-
+      {{ _target.nodes[:(_target.place_count | default(ha_gateway_place_count)) | int]
+         | difference(_gw_sp_info.storage_pools | selectattr('name', 'eq', _pool) | map(attribute='node') | list) }}
+  loop: "{{ _gw_present | selectattr('nodes', 'defined') | rejectattr('nodes', 'equalto', []) | list }}"
+  loop_control:
+    loop_var: _target
+    label: "{{ _target.name }}"
+  run_once: true  # noqa: run-once[task]

@@ -17,8 +17,9 @@ argument_specs:
         type: str
         default: ""
         description:
-          - Default storage pool for resource placement.
-          - When empty, LINSTOR auto-selects from available pools.
+          - Default storage pool for targets that do not set C(storage_pool).
+          - A target with C(nodes) needs a pool name here or on the target.
+          - When empty, LINSTOR picks a pool only for autoplace targets.
       ha_gateway_place_count:
         type: int
         default: 2
@@ -115,6 +116,9 @@ argument_specs:
           - When C(nodes) is omitted or empty, LINSTOR autoplace selects nodes based on C(place_count).
           - Set either C(nodes) for manual placement or C(resource_group) for autoplace, not both.
           - >-
+            With C(resource_group), the pool, replica count and layers of the group apply, and
+            the C(storage_pool), C(place_count) and C(layer_list) of the entry are ignored.
+          - >-
             C(platform_storage) selects the storage that the platform integration roles in
             C(linbit.linstor_integrations) create on the target: C(true) for the defaults of
             the platform, a list of keys, or a dict that maps keys to names or to dicts of a
@@ -130,6 +134,9 @@ argument_specs:
           - Optional C(implementation) per entry (C(kernel) or C(ganesha)) overrides O(ha_gateway_nfs_implementation).
           - When C(nodes) is omitted or empty, LINSTOR autoplace selects nodes based on C(place_count).
           - Set either C(nodes) for manual placement or C(resource_group) for autoplace, not both.
+          - >-
+            With C(resource_group), the pool, replica count and layers of the group apply, and
+            the C(storage_pool), C(place_count) and C(layer_list) of the entry are ignored.
           - >-
             C(platform_storage) selects the storage that the platform integration roles in
             C(linbit.linstor_integrations) create on the export: C(true) for the defaults of
@@ -147,6 +154,9 @@ argument_specs:
             C(ha_gateway_nvmeof_nqn_base:name).
           - When C(nodes) is omitted or empty, LINSTOR autoplace selects nodes based on C(place_count).
           - Set either C(nodes) for manual placement or C(resource_group) for autoplace, not both.
+          - >-
+            With C(resource_group), the pool, replica count and layers of the group apply, and
+            the C(storage_pool), C(place_count) and C(layer_list) of the entry are ignored.
           - >-
             C(platform_storage) selects the storage that the platform integration roles in
             C(linbit.linstor_integrations) create on the target: C(true) for the defaults of
